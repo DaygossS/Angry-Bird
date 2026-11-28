@@ -1,17 +1,16 @@
 #pragma once
-#include "Launcher.h"
-#include "TrajectoryPredictor.h"
+#include <cyclone/cyclone.h>
+
+enum class ProjectileKind {
+	Standard
+};
 
 class ShotSettings {
 
-	public :
+public:
 
-
-		int origin;
-		int proetctileKind;
-		
-		void getDirection();
-		void getSpeed();
-
+	cyclone::Vector3 origin;
+	cyclone::Vector3 direction;
+	cyclone::real speed = 0;
+	ProjectileKind projectileKind = ProjectileKind::Standard;
 };
-

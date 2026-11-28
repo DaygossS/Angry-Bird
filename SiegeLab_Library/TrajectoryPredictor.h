@@ -1,10 +1,11 @@
 #pragma once
-#include "GameController.h"
+#include <vector>
+#include "ShotSettings.h"
 
 class TrajectoryPredictor {
 
 public:
 
-	void PredictTrajectory();
+	// Renvoie les points du tir, de l'origine jusqu'au contact avec le sol (y = 0).
+	std::vector<cyclone::Vector3> predictUntilContact(const ShotSettings& settings) const;
 };
-

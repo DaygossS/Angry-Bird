@@ -9,11 +9,17 @@ public:
 	bool IsSelected() const;
 	Ray GetRay() const;
 
+	void UpdateGestures();
+	void DrawGestureMessage() const;
+
 private:
 
 	Ray ray = { 0 };
 	RayCollision collision = { 0 };
 
+	int lastGesture = GESTURE_NONE;
+	float messageTimer = 0.0f;
 
-
+	double pressTime = 0.0;
+	bool wasDragged = false;
 };

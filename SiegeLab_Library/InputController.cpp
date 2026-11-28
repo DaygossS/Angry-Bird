@@ -23,11 +23,58 @@ Ray InputController::GetRay() const {
 	return ray;
 }
 
-static char const* GetGestureName(int gesture)
-{
-	switch (gesture) { 
-	case 0: return "None"; break;
-	case 1: return "Tap"; break;
-	case 2: return "Double Tap"; break;
-	case 4: return "Hold"; break;
-	case 8: return "Drag"; break;
+void InputController::UpdateGestures() {
+
+	const float tapMaxTime = 0.3f;
+	const int currentGesture = GetGestureDetected();
+
+	if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+		pressTime = GetTime();
+		wasDragged = false;
+	}
+
+	if (currentGesture == GESTURE_DRAG) {
+		wasDragged = true;
+		lastGesture = GESTURE_DRAG;
+		messageTimer = 0.5f;
+	}
+
+	else if (currentGesture == GESTURE_HOLD && GetTime() - pressTime >= tapMaxTime) {
+		lastGesture = GESTURE_HOLD;
+		messageTimer = 0.5f;
+	}
+
+	else if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && !wasDragged && GetTime() - pressTime < tapMaxTime) {
+		lastGesture = GESTURE_TAP;
+		messageTimer = 0.5f;
+	}
+
+	else if (messageTimer > 0.0f) {
+		messageTimer -= GetFrameTime();
+	}
+}
+
+void InputController::DrawGestureMessage() const {
+
+	if (messageTimer <= 0.0f) {
+		return;
+	}
+
+	const char* text = "";
+	Color color = BLACK;
+
+	if (lastGesture == GESTURE_TAP) {
+		text = "TAP";
+		color = BLUE;
+	}
+	else if (lastGesture == GESTURE_HOLD) {
+		text = "HOLD";
+		color = BLACK;
+	}
+	else if (lastGesture == GESTURE_DRAG) {
+		text = "DRAG";
+		color = LIME;
+	}
+
+	DrawText(text, (GetScreenWidth() - MeasureText(text, 30)) / 2, 100, 30, color);
+}
