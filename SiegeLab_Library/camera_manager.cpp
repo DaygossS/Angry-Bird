@@ -6,19 +6,20 @@ namespace siege_lab
 
 void CameraManager::SetActive(ICameraController* _controller)
 {
-  // TODO (CAM06) : retenir _controller comme caméra active.
+  m_active = _controller;
 }
 
 void CameraManager::Update(const InputSnapshot& _input, float _dt)
 {
-  // TODO : s'il y a une caméra active, appeler SON Update().
-  // C'est le polymorphisme qui choisit la bonne caméra : aucun if de type.
+  if (HasActive())
+    m_active->Update(_input, _dt);
 }
 
 Camera3D CameraManager::GetCamera() const
 {
-  // TODO (CAM06) : renvoyer la caméra de la caméra active.
-  // Sans caméra active : renvoyer une Camera3D vide ({}).
+  if (HasActive())
+    return m_active->GetCamera();
+
   return Camera3D{};
 }
 

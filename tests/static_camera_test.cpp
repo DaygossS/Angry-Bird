@@ -19,7 +19,8 @@ using test::kPositionTolerance;
 TEST(StaticCamera, IgnoresInputAndKeepsPose)
 {
   // Prepare
-  StaticCamera camera({0.0f, 15.0f, 20.0f}, {2.0f, 0.0f, 0.0f});
+  StaticCamera camera(
+    {0.0f, 15.0f, 20.0f}, {2.0f, 0.0f, 0.0f}, StaticProjection::kPerspective);
   InputSnapshot input;
   input.orbit_drag_held = true;
   input.mouse_delta = {50.0f, 30.0f};

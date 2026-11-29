@@ -9,6 +9,8 @@ namespace siege_lab
 // Construit une Camera3D raylib en perspective (axe Y vers le haut).
 // Toutes les caméras s'en servent dans leur GetCamera().
 Camera3D MakePerspectiveCamera(Vector3 _position, Vector3 _target);
+Camera3D MakeOrthographicCamera(Vector3 _position, Vector3 _target);
+
 
 }  // namespace siege_lab
 

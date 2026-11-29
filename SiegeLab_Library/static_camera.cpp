@@ -6,8 +6,9 @@
 namespace siege_lab
 {
 
-StaticCamera::StaticCamera(Vector3 _position, Vector3 _target)
-    : m_position(_position), m_target(_target)
+StaticCamera::StaticCamera(
+  Vector3 _position, Vector3 _target, StaticProjection _projection)
+  : m_position(_position), m_target(_target), m_projection(_projection)
 {
 }
 
@@ -18,14 +19,9 @@ void StaticCamera::Update(const InputSnapshot& _input, float _dt)
 
 Camera3D StaticCamera::GetCamera() const
 {
-    Camera3D camera = {};
-    camera.position = { 10.0f, 10.0f, 10.0f };
-    camera.target = { 0.0f, 0.0f, 0.0f };
-    camera.up = { 0.0f, 1.0f, 0.0f };
-    camera.fovy = 45.f;
-    camera.projection = CAMERA_PERSPECTIVE;
-  MakePerspectiveCamera(camera.position, camera.target);
-  return Camera3D{};
+  return m_projection == StaticProjection::kOrthographic ?
+    MakeOrthographicCamera(m_position, m_target) :
+    MakePerspectiveCamera(m_position, m_target);
 }
 
 void StaticCamera::Reset()
@@ -33,4 +29,4 @@ void StaticCamera::Reset()
 
 }
 
-} 
+}
