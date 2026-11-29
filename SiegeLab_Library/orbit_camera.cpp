@@ -9,23 +9,30 @@ namespace siege_lab
 {
 
 OrbitCamera::OrbitCamera(Vector3 _target, float _distance,
-                         float _speed_degrees)
-    : m_target(_target),
-      m_initial_distance(_distance),
-      m_distance(_distance),
-      m_speed_degrees(_speed_degrees)
+  float _speed_degrees)
+  : m_target(_target),
+  m_initial_distance(_distance),
+  m_distance(_distance),
+  m_speed_degrees(_speed_degrees)
 {
 }
 
 void OrbitCamera::Update(const InputSnapshot& _input, float _dt)
 {
-  // TODO (C04) : clavier -> yaw += orbit_axis_x * m_speed_degrees * _dt
-  //              (pareil pour le pitch avec orbit_axis_y).
-  // TODO (C05) : si orbit_drag_held -> yaw += mouse_delta.x * sensibilité.
-  //              PAS de _dt ici : les pixels sont déjà « par frame ».
-  //              Bonus : limiter la rotation à m_max_mouse_speed * _dt.
-  // TODO : molette -> SetDistance(m_distance - wheel_move * m_zoom_step).
-  // Astuce : passe par SetAngles() et SetDistance() pour garder le clamp.
+  float new_yaw = m_yaw;
+  float new_pitch = m_pitch;
+
+  new_yaw += _input.orbit_axis_x * m_speed_degrees * _dt;
+  new_pitch += _input.orbit_axis_y * m_speed_degrees * _dt;
+
+  if(_input.orbit_drag_held)
+  {
+    new_yaw += _input.mouse_delta.x * m_mouse_sensitivity;
+    new_pitch -= _input.mouse_delta.y * m_mouse_sensitivity;
+  }
+
+  SetAngles(new_yaw, new_pitch);
+  SetDistance(m_distance - _input.wheel_move * m_zoom_step);
 }
 
 Camera3D OrbitCamera::GetCamera() const
@@ -35,24 +42,20 @@ Camera3D OrbitCamera::GetCamera() const
 
 void OrbitCamera::Reset()
 {
-    m_yaw = 0.f;
-    m_pitch = 0.f;
-    SetDistance(m_initial_distance);
+  m_yaw = 0.f;
+  m_pitch = 0.f;
+  SetDistance(m_initial_distance);
 }
 
 void OrbitCamera::SetAngles(float _yaw_degrees, float _pitch_degrees)
 {
   m_yaw = _yaw_degrees;
-  // TODO (C02) : bloquer le pitch entre m_min_pitch et m_max_pitch.
-  // Indice : Clamp() dans raymath.h.
-  m_pitch = _pitch_degrees;
+  m_pitch = Clamp(_pitch_degrees, m_min_pitch, m_max_pitch);
 }
 
 void OrbitCamera::SetDistance(float _distance)
 {
-  
-  // TODO (C02) : bloquer la distance entre m_min_distance et m_max_distance.
-  m_distance = _distance;
+  m_distance = Clamp(_distance, m_min_distance, m_max_distance);
 }
 
 void OrbitCamera::SetPitchLimits(float _min_degrees, float _max_degrees)
@@ -62,7 +65,7 @@ void OrbitCamera::SetPitchLimits(float _min_degrees, float _max_degrees)
 }
 
 void OrbitCamera::SetDistanceLimits(float _min_distance,
-                                    float _max_distance)
+  float _max_distance)
 {
   m_min_distance = _min_distance;
   m_max_distance = _max_distance;
@@ -95,12 +98,16 @@ Vector3 OrbitCamera::GetTarget() const
 
 Vector3 OrbitCamera::GetPosition() const
 {
-  // TODO (C01, C03) : coordonnées sphériques autour de m_target.
-  // - convertir yaw et pitch en radians (DEG2RAD) ;
-  // - yaw = 0 et pitch = 0 doit donner m_target + (0, 0, m_distance) ;
-  // - yaw = 90 et pitch = 0 doit donner m_target + (m_distance, 0, 0) ;
-  // - à toi de trouver où vont sinf() et cosf() !
-  return m_target;
+  const float yaw_radians = m_yaw * DEG2RAD;
+  const float pitch_radians = m_pitch * DEG2RAD;
+  const float height = m_distance * sinf(pitch_radians);
+  const float horizontal = m_distance * cosf(pitch_radians);
+  const float offset_x = horizontal * sinf(yaw_radians);
+  const float offset_z = horizontal * cosf(yaw_radians);
+
+  return Vector3{ m_target.x + offset_x,
+               m_target.y + height,
+               m_target.z + offset_z };
 }
 
 }  // namespace siege_lab

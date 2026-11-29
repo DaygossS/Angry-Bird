@@ -4,6 +4,8 @@
 #include "WorldConvention.h"
 #include "camera_manager.h"
 #include "static_camera.h"
+#include "orbit_camera.h"
+#include "input_snapshot.h"
 
 int main()
 {
@@ -14,11 +16,21 @@ int main()
 
   const cyclone::Vector3 launcher = SiegeLab::GetLauncherPosition();
 
+  siege_lab::InputSnapshot input;
 
   siege_lab::StaticCamera static_cam_p(
-    { -1.0f, 15.0f, 20.0f }, { -1.0f, 0.0f, 0.0f }, siege_lab::StaticProjection::kPerspective);
+    { -1.0f, 15.0f, 20.0f }, { -1.0f, 0.0f, 0.0f },
+    siege_lab::StaticProjection::kPerspective);
+
   siege_lab::StaticCamera static_cam_o(
-    { -1.0f, 15.0f, 20.0f }, { -1.0f, 0.0f, 0.0f }, siege_lab::StaticProjection::kOrthographic);
+    { -1.0f, 15.0f, 20.0f }, { -1.0f, 0.0f, 0.0f },
+    siege_lab::StaticProjection::kOrthographic);
+  
+  // Même point de vue de départ que la caméra fixe : elle est 15 m plus haut
+  // et 20 m en arrière de la cible, donc distance = racine(15² + 20²) = 25 m
+  // et pitch = atan(15 / 20) ≈ 36.87° ; yaw = 0° car elle est sur +Z.
+  siege_lab::OrbitCamera orbit_cam({ -1.0f, 0.0f, 0.0f }, 25.0f, 90.0f);
+  orbit_cam.SetAngles(0.0f, 36.87f);
 
 
   siege_lab::CameraManager manager;
@@ -26,19 +38,32 @@ int main()
 
   while(!WindowShouldClose())
   {
+    input.orbit_drag_held = IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
+    input.mouse_delta = GetMouseDelta();
+    input.wheel_move = GetMouseWheelMove();
+    input.orbit_axis_x = IsKeyDown(KEY_RIGHT) - IsKeyDown(KEY_LEFT);
+    input.orbit_axis_y = IsKeyDown(KEY_UP) - IsKeyDown(KEY_DOWN);
+
     if(IsKeyPressed(KEY_ONE)) {
       manager.SetActive(&static_cam_p);
     }
     if(IsKeyPressed(KEY_TWO)) {
       manager.SetActive(&static_cam_o);
     }
+    if(IsKeyPressed(KEY_THREE)) {
+      manager.SetActive(&orbit_cam);
+    }
+
+    manager.Update(input, GetFrameTime());
     BeginDrawing();
     ClearBackground(RAYWHITE);
 
     BeginMode3D(manager.GetCamera());
     DrawPlane({ 0.0f, 0.0f, 0.0f }, { 40.0f, 20.0f }, LIGHTGRAY);
     DrawGrid(40, 1.0f);
-    DrawSphere({ static_cast<float>(launcher.x), static_cast<float>(launcher.y), static_cast<float>(launcher.z) }, 0.3f, ORANGE);
+    DrawSphere({ static_cast<float>(launcher.x), static_cast<float>(launcher.y),
+      static_cast<float>(launcher.z) }, 0.3f, ORANGE);
+
     DrawCube({ 6.0f, 1.5f, 0.0f }, 0.5f, 3.0f, 0.5f, DARKBLUE);
     EndMode3D();
 
