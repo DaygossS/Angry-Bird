@@ -9,7 +9,6 @@
 namespace siege_lab
 {
 
-
 class FreeCamera : public ICameraController
 {
  public:
@@ -24,8 +23,13 @@ class FreeCamera : public ICameraController
 
   Vector3 GetPosition() const;
   Vector3 GetForward() const;
+  Vector3 GetRight() const;
 
  private:
+  // Les deux moitiés de Update(), pour garder des fonctions courtes.
+  void ApplyMouseLook(const InputSnapshot& _input);
+  void ApplyMovement(const InputSnapshot& _input, float _dt);
+
   Vector3 m_initial_position;
   Vector3 m_position;
   float m_initial_yaw;
@@ -33,11 +37,11 @@ class FreeCamera : public ICameraController
   float m_initial_pitch;
   float m_pitch;
   float m_move_speed;
-  float m_mouse_sensitivity = 0.25f;  
+  float m_mouse_sensitivity = 0.25f;
   float m_min_pitch = -89.0f;
   float m_max_pitch = 89.0f;
 };
 
-}
+}  // namespace siege_lab
 
 #endif  // SIEGE_LAB_FREE_CAMERA_H_

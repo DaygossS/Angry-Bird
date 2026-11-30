@@ -39,8 +39,10 @@ void FpsCamera::SetFollowTarget(Vector3 _position, Vector3 _velocity)
 
 Vector3 FpsCamera::GetPosition() const
 {
-  // TODO : position suivie - direction * m_back_distance + (0, m_height, 0).
-  return m_follow_position;
+  const Vector3 back_offset = Vector3Scale(m_direction, m_back_distance);
+  const Vector3 height_offset = {0.0f, m_height, 0.0f};
+    const Vector3 behind = Vector3Subtract(m_follow_position, back_offset);
+  return Vector3Add(behind, height_offset);
 }
 
 Vector3 FpsCamera::GetTarget() const

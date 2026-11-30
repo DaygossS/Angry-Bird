@@ -6,6 +6,8 @@
 #include "static_camera.h"
 #include "orbit_camera.h"
 #include "input_snapshot.h"
+#include "free_camera.h"
+#include "fps_camera.h"
 
 int main()
 {
@@ -32,6 +34,9 @@ int main()
   siege_lab::OrbitCamera orbit_cam({ -1.0f, 0.0f, 0.0f }, 25.0f, 90.0f);
   orbit_cam.SetAngles(0.0f, 36.87f);
 
+  siege_lab::FpsCamera fps_cam(3.0f, 0.5f);
+
+  siege_lab::FreeCamera free_cam({ -8.0f, 2.0f, 0.0f }, 0.0f, 0.0f, 5.0f);
 
   siege_lab::CameraManager manager;
   manager.SetActive(&static_cam_p);
@@ -43,15 +48,24 @@ int main()
     input.wheel_move = GetMouseWheelMove();
     input.orbit_axis_x = IsKeyDown(KEY_RIGHT) - IsKeyDown(KEY_LEFT);
     input.orbit_axis_y = IsKeyDown(KEY_UP) - IsKeyDown(KEY_DOWN);
+    input.move_up = IsKeyDown(KEY_PAGE_UP) - IsKeyDown(KEY_PAGE_DOWN);
+    input.move_forward = IsKeyDown(KEY_UP) - IsKeyDown(KEY_DOWN);
+    input.move_right = IsKeyDown(KEY_RIGHT) - IsKeyDown(KEY_LEFT);
 
-    if(IsKeyPressed(KEY_ONE)) {
+    if(IsKeyPressed(KEY_F1)) {
       manager.SetActive(&static_cam_p);
     }
-    if(IsKeyPressed(KEY_TWO)) {
+    if(IsKeyPressed(KEY_F2)) {
       manager.SetActive(&static_cam_o);
     }
-    if(IsKeyPressed(KEY_THREE)) {
+    if(IsKeyPressed(KEY_F3)) {
       manager.SetActive(&orbit_cam);
+    }
+    if(IsKeyPressed(KEY_F4)) {
+      manager.SetActive(&fps_cam);
+    }
+    if(IsKeyPressed(KEY_F5)) {
+      manager.SetActive(&free_cam);
     }
 
 
