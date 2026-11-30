@@ -9,13 +9,13 @@ namespace siege_lab
 {
 
 FpsCamera::FpsCamera(float _back_distance, float _height)
-    : m_back_distance(_back_distance), m_height(_height)
+  : m_back_distance(_back_distance), m_height(_height)
 {
 }
 
 void FpsCamera::Update(const InputSnapshot& _input, float _dt)
 {
- 
+
 }
 
 Camera3D FpsCamera::GetCamera() const
@@ -25,17 +25,16 @@ Camera3D FpsCamera::GetCamera() const
 
 void FpsCamera::Reset()
 {
-   
-   // TODO : revenir à la direction de départ (1, 0, 0).
+  m_direction = { 1.0f, 0.0f, 0.0f };
 }
 
 void FpsCamera::SetFollowTarget(Vector3 _position, Vector3 _velocity)
 {
   m_follow_position = _position;
-  // TODO : si la vitesse n'est pas nulle, m_direction = vitesse normalisée
-  //        (Vector3Normalize). Si elle est nulle (objet arrêté), GARDER
-  //        l'ancienne direction, sinon on diviserait par zéro.
-  //        Indice : Vector3Length() pour tester si elle est nulle.
+  if(Vector3Length(_velocity) > 0.f)
+  {
+    m_direction = Vector3Normalize(_velocity);
+  }
 }
 
 Vector3 FpsCamera::GetPosition() const

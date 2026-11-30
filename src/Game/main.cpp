@@ -54,6 +54,7 @@ int main()
       manager.SetActive(&orbit_cam);
     }
 
+
     manager.Update(input, GetFrameTime());
     BeginDrawing();
     ClearBackground(RAYWHITE);

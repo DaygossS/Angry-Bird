@@ -32,12 +32,12 @@ class FreeCamera : public ICameraController
   float m_yaw;
   float m_initial_pitch;
   float m_pitch;
-  float m_move_speed;                 
+  float m_move_speed;
   float m_mouse_sensitivity = 0.25f;  
   float m_min_pitch = -89.0f;
   float m_max_pitch = 89.0f;
 };
 
-}  // namespace siege_lab
+}
 
 #endif  // SIEGE_LAB_FREE_CAMERA_H_

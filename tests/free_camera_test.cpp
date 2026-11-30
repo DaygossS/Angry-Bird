@@ -1,5 +1,3 @@
-// Tests bonus (pas dans l'énoncé) : caméra libre.
-
 #include <gtest/gtest.h>
 
 #include "raylib.h"
