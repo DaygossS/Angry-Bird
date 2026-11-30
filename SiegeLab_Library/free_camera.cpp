@@ -21,7 +21,9 @@ FreeCamera::FreeCamera(Vector3 _position, float _yaw_degrees,
       m_yaw(_yaw_degrees),
       m_initial_pitch(_pitch_degrees),
       m_pitch(_pitch_degrees),
-      m_move_speed(_move_speed)
+      m_move_speed(_move_speed),
+      m_current_speed(_move_speed),
+      m_max_speed(_move_speed)
 {
 }
 
@@ -51,13 +53,24 @@ void FreeCamera::ApplyMovement(const InputSnapshot& _input, float _dt)
       Vector3Scale(GetForward(), _input.move_forward);
   const Vector3 right_part = Vector3Scale(GetRight(), _input.move_right);
   const Vector3 up_part = Vector3Scale(kWorldUp, _input.move_up);
-
   const Vector3 direction =
       Vector3Add(Vector3Add(forward_part, right_part), up_part);
- 
-  const Vector3 step = Vector3Scale(direction, m_move_speed * _dt);
 
+  UpdateSpeed(Vector3Length(direction) > 0.0f, _dt);
+
+  const Vector3 step = Vector3Scale(direction, m_current_speed * _dt);
   m_position = Vector3Add(m_position, step);
+}
+
+void FreeCamera::UpdateSpeed(bool _is_moving, float _dt)
+{
+  if (!_is_moving)
+  {
+    m_current_speed = m_move_speed;
+    return;
+  }
+  m_current_speed = Clamp(m_current_speed + m_acceleration * _dt,
+                          m_move_speed, m_max_speed);
 }
 
 Camera3D FreeCamera::GetCamera() const
@@ -71,6 +84,7 @@ void FreeCamera::Reset()
   m_position = m_initial_position;
   m_yaw = m_initial_yaw;
   m_pitch = m_initial_pitch;
+  m_current_speed = m_move_speed;
 }
 
 void FreeCamera::SetMouseSensitivity(float _degrees_per_pixel)
@@ -78,9 +92,20 @@ void FreeCamera::SetMouseSensitivity(float _degrees_per_pixel)
   m_mouse_sensitivity = _degrees_per_pixel;
 }
 
+void FreeCamera::SetAcceleration(float _acceleration, float _max_speed)
+{
+  m_acceleration = _acceleration;
+  m_max_speed = _max_speed;
+}
+
 Vector3 FreeCamera::GetPosition() const
 {
   return m_position;
+}
+
+float FreeCamera::GetCurrentSpeed() const
+{
+  return m_current_speed;
 }
 
 Vector3 FreeCamera::GetForward() const

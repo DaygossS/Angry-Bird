@@ -37,6 +37,8 @@ int main()
   siege_lab::FpsCamera fps_cam(3.0f, 0.5f);
 
   siege_lab::FreeCamera free_cam({ -8.0f, 2.0f, 0.0f }, 0.0f, 0.0f, 5.0f);
+  // Part de 5 m/s, gagne 10 m/s chaque seconde, plafonne à 20 m/s.
+  free_cam.SetAcceleration(10.0f, 20.0f);
 
   siege_lab::CameraManager manager;
   manager.SetActive(&static_cam_p);
