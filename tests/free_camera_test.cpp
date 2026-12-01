@@ -21,7 +21,6 @@ TEST(FreeCamera, ForwardFollowsLauncherConvention)
   const FreeCamera looking_z({0.0f, 0.0f, 0.0f}, 90.0f, 0.0f, 5.0f);
   const FreeCamera launcher_aim({0.0f, 0.0f, 0.0f}, 20.0f, 30.0f, 5.0f);
 
-  // Run + Check : mêmes valeurs que les tests L01 et L04 du lanceur
   ExpectVector3Near(looking_x.GetForward(), {1.0f, 0.0f, 0.0f}, 1e-4f);
   ExpectVector3Near(looking_z.GetForward(), {0.0f, 0.0f, 1.0f}, 1e-4f);
   ExpectVector3Near(launcher_aim.GetForward(),

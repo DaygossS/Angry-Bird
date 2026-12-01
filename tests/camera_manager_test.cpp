@@ -1,7 +1,3 @@
-// Test CAM06 de l'énoncé + un test bonus sur CameraManager.
-// On crée de FAUSSES caméras qui héritent de ICameraController :
-// c'est comme ça qu'on « trouve » une interface à passer en paramètre.
-
 #include <gtest/gtest.h>
 
 #include "raylib.h"
@@ -21,7 +17,6 @@ namespace
 using test::ExpectVector3Near;
 using test::kPositionTolerance;
 
-// Fausse caméra de l'énoncé : renvoie toujours la position (5, 2, 5).
 class FakeCameraController : public ICameraController
 {
  public:
@@ -53,7 +48,7 @@ TEST(Camera, ManagerCanReplaceController)
   manager.SetActive(&orbit);
   // TODO (quand le Launcher de la branche S1 sera fusionné) : créer un
   // Launcher azimut 20°, élévation 30° et vérifier que sa direction vaut
-  // (0.8138, 0.5000, 0.2962) avant ET après le changement de caméra.
+  // (0.8138, 0.5000, 0.2962) avant et après le changement de caméra.
 
   // Run
   manager.SetActive(&fake);
