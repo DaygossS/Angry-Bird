@@ -19,7 +19,7 @@ int main() {
     Launcher launcherObject;
     TrajectoryPredictor predictor;
 
-    const std::vector<cyclone::Vector3> points = predictor.predictUntilContact(launcherObject.shotSettings());
+    const std::vector<cyclone::Vector3> points = predictor.Predict(launcherObject.shotSettings());
 
     Camera3D camera = {};
     camera.position = { 0.0f, 8.0f, 18.0f };

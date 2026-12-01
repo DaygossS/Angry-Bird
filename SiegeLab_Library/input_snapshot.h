@@ -6,12 +6,20 @@
 namespace siege_lab
 {
 
+	enum class E_Keys
+	{
+		A = 0,
+		Count
+	};
 // « Photo » des entrées du joueur pour UNE frame.
 // L'InputController (branche S1) la remplit avec raylib (IsKeyDown,
 // GetMouseDelta...). Les caméras ne lisent QUE cette struct : on peut donc
 // les tester sans fenêtre, en remplissant la struct à la main.
+
 struct InputSnapshot
 {
+	bool keys[(int)E_Keys::Count];
+
   bool orbit_drag_held = false;          // clic droit maintenu
   Vector2 mouse_delta = {0.0f, 0.0f};    // déplacement souris en pixels
   float wheel_move = 0.0f;               // crans de molette (+ = avant)

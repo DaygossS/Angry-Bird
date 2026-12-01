@@ -78,3 +78,14 @@ void InputController::DrawGestureMessage() const {
 
 	DrawText(text, (GetScreenWidth() - MeasureText(text, 30)) / 2, 100, 30, color);
 }
+
+siege_lab::InputSnapshot InputController::capture() const
+{
+	siege_lab::InputSnapshot snapshot;
+
+	for (int i = 0; i < (int)siege_lab::E_Keys::Count; ++i)
+	{
+		snapshot.keys[i] = IsKeyDown(raylibKeys[i]);
+	}
+	return snapshot;
+}

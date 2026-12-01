@@ -17,6 +17,9 @@ public:
 	siege_lab::InputSnapshot capture() const;
 
 private:
+	int raylibKeys[(int)siege_lab::E_Keys::Count] = {
+		KEY_A
+	};
 
 	Ray ray = { 0 };
 	RayCollision collision = { 0 };

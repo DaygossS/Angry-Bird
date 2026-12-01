@@ -2,7 +2,7 @@
 #include "TrajectoryPredictor.h"
 #include "WorldConvention.h"
 
-std::vector<cyclone::Vector3> TrajectoryPredictor::predictUntilContact(const ShotSettings& settings) const {
+std::vector<cyclone::Vector3> TrajectoryPredictor::Predict(const ShotSettings& settings) const {
 
 	cyclone::Particle particle;
 	particle.setMass(1);
