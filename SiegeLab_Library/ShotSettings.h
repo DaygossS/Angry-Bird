@@ -2,7 +2,8 @@
 #include <cyclone/cyclone.h>
 
 enum class ProjectileKind {
-	Standard
+	Standard,
+	Heavy
 };
 
 class ShotSettings {
