@@ -20,7 +20,15 @@ struct InputSnapshot
   float move_forward = 0.0f;             // caméra libre : -1 à +1
   float move_right = 0.0f;               // caméra libre : -1 à +1
   float move_up = 0.0f;                  // caméra libre : -1 à +1
+
+  float launcher_yaw_axis = 0.0f;        // axe de rotation du lanceur
+  float launcher_pitch_axis = 0.0f;
+  float launcher_speed = 0.0f;
+
   bool next_camera_pressed = false;      // changer de caméra
+  bool select_standard_pressed = false;
+  bool select_heavy_pressed = false;
+  bool select_fire_pressed = false;
 };
 
 }  // namespace siege_lab

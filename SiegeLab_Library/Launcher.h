@@ -1,5 +1,6 @@
 #pragma once
 #include "ShotSettings.h"
+#include "raylib.h"
 
 class Launcher {
 

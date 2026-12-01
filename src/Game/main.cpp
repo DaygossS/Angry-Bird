@@ -18,8 +18,7 @@ int main() {
 
     Launcher launcherObject;
     TrajectoryPredictor predictor;
-    launcherObject.setAim(0.0f, 45.0f);
-    launcherObject.setSpeed(20.0f);
+
     const std::vector<cyclone::Vector3> points = predictor.predictUntilContact(launcherObject.shotSettings());
 
     Camera3D camera = {};
@@ -69,6 +68,37 @@ int main() {
         {
             DrawText("ANGRY BIRD SELECTED", (GetScreenWidth() - MeasureText("ANGRY BIRD SELECTED", 30)) / 2, 60, 30, GREEN);
         }
+
+		if (IsKeyDown(KEY_A)) {
+
+			DrawText("Z-", 20, 110, 20, DARKGRAY);
+		}
+		else if (IsKeyDown(KEY_D)) {
+			DrawText("Z+", 20, 110, 20, DARKGRAY);
+		}
+		if (IsKeyDown(KEY_W)) {
+			DrawText("Y-", 20, 110, 20, DARKGRAY);
+		}
+		else if (IsKeyDown(KEY_S)) {
+			DrawText("Y+", 20, 110, 20, DARKGRAY);
+		}
+		if (IsKeyDown(KEY_Q)) {
+			DrawText("Speed-", 20, 110, 20, DARKGRAY);
+		}
+        else if (IsKeyDown(KEY_E)) {
+            DrawText("Speed+", 20, 110, 20, DARKGRAY);
+        }
+
+		if (IsKeyPressed(KEY_ONE)) {
+			DrawText("Standard Projectile", 20, 140, 20, DARKGRAY);
+		}
+		else if (IsKeyPressed(KEY_TWO)) {
+			DrawText("Heavy Projectile", 20, 140, 20, DARKGRAY);
+		}
+		else if (IsKeyPressed(KEY_SPACE)) {
+			DrawText("FIRE !!!!", 20, 140, 20, DARKGRAY);
+		}
+
         inputController.DrawGestureMessage();
         DrawFPS(20, 50);
         EndDrawing();

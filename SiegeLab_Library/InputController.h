@@ -1,5 +1,7 @@
 #pragma once
 #include "raylib.h"
+#include "input_snapshot.h"
+#include "Launcher.h"
 
 class InputController {
 
@@ -11,6 +13,8 @@ public:
 
 	void UpdateGestures();
 	void DrawGestureMessage() const;
+
+	siege_lab::InputSnapshot capture() const;
 
 private:
 

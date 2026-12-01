@@ -73,7 +73,7 @@ void InputController::DrawGestureMessage() const {
 	}
 	else if (lastGesture == GESTURE_DRAG) {
 		text = "DRAG";
-		color = LIME;
+		color = GREEN;
 	}
 
 	DrawText(text, (GetScreenWidth() - MeasureText(text, 30)) / 2, 100, 30, color);
