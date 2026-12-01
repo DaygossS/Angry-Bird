@@ -10,7 +10,7 @@
 //
 // PROFIL DE L'ÉNONCÉ : masse 1 kg, rayon 0.28 m.
 // Mets ces deux valeurs en constantes constexpr (kStandardMass...) dans
-// le .cpp, comme kFieldOfViewDegrees dans camera_utils.cpp.
+// le .cpp, comme kOrthographicHeight dans static_camera.cpp.
 //
 // ConfigurePhysics() :
 //   - setMass(masse) sur le corps ;

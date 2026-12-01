@@ -16,14 +16,14 @@ class FreeCamera : public ICameraController
              float _move_speed);
 
   void Update(const InputSnapshot& _input, float _dt) override;
-  Camera3D GetCamera() const override;
   void Reset() override;
 
   void SetMouseSensitivity(float _degrees_per_pixel);
 
   void SetAcceleration(float _acceleration, float _max_speed);
 
-  Vector3 GetPosition() const;
+  Vector3 GetPosition() const override;
+  Vector3 GetTarget() const override;
   Vector3 GetForward() const;
   Vector3 GetRight() const;
   float GetCurrentSpeed() const;

@@ -15,12 +15,11 @@ class FpsCamera : public ICameraController
   FpsCamera(float _back_distance, float _height);
 
   void Update(const InputSnapshot& _input, float _dt) override;
-  Camera3D GetCamera() const override;
   void Reset() override;
   void SetFollowTarget(Vector3 _position, Vector3 _velocity);
 
-  Vector3 GetPosition() const;
-  Vector3 GetTarget() const;
+  Vector3 GetPosition() const override;
+  Vector3 GetTarget() const override;
 
  private:
   float m_back_distance;                     

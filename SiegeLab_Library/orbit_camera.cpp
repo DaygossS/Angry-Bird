@@ -3,7 +3,6 @@
 
 #include "raymath.h"
 
-#include "camera_utils.h"
 
 namespace siege_lab
 {
@@ -33,11 +32,6 @@ void OrbitCamera::Update(const InputSnapshot& _input, float _dt)
 
   SetAngles(new_yaw, new_pitch);
   SetDistance(m_distance - _input.wheel_move * m_zoom_step);
-}
-
-Camera3D OrbitCamera::GetCamera() const
-{
-  return MakePerspectiveCamera(GetPosition(), m_target);
 }
 
 void OrbitCamera::Reset()

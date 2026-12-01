@@ -33,7 +33,7 @@
 //
 // CONVERSION Cyclone -> raylib : DrawSphere veut un ::Vector3 (raylib),
 //   le corps donne un cyclone::Vector3 -> écris une petite fonction de
-//   conversion (dans camera_utils par exemple) plutôt que de répéter
+//   conversion (dans game_entity.h par exemple) plutôt que de répéter
 //   les static_cast partout (tu en as 3 dans le main en ce moment).
 // =========================================================================
 

@@ -15,7 +15,6 @@ class OrbitCamera : public ICameraController
   OrbitCamera(Vector3 _target, float _distance, float _speed_degrees);
 
   void Update(const InputSnapshot& _input, float _dt) override;
-  Camera3D GetCamera() const override;
   void Reset() override;
 
   void SetAngles(float _yaw_degrees, float _pitch_degrees);
@@ -27,8 +26,8 @@ class OrbitCamera : public ICameraController
   float GetYaw() const;
   float GetPitch() const;
   float GetDistance() const;
-  Vector3 GetTarget() const;
-  Vector3 GetPosition() const;
+  Vector3 GetTarget() const override;
+  Vector3 GetPosition() const override;
 
  private:
   Vector3 m_target;

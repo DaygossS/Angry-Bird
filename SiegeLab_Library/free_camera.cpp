@@ -3,7 +3,6 @@
 
 #include "raymath.h"
 
-#include "camera_utils.h"
 
 namespace siege_lab
 {
@@ -73,10 +72,10 @@ void FreeCamera::UpdateSpeed(bool _is_moving, float _dt)
                           m_move_speed, m_max_speed);
 }
 
-Camera3D FreeCamera::GetCamera() const
+Vector3 FreeCamera::GetTarget() const
 {
-   return MakePerspectiveCamera(m_position,
-                               Vector3Add(m_position, GetForward()));
+  // La caméra regarde un point situé 1 m devant elle.
+  return Vector3Add(m_position, GetForward());
 }
 
 void FreeCamera::Reset()

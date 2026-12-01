@@ -3,7 +3,6 @@
 
 #include "raymath.h"
 
-#include "camera_utils.h"
 
 namespace siege_lab
 {
@@ -16,11 +15,6 @@ FpsCamera::FpsCamera(float _back_distance, float _height)
 void FpsCamera::Update(const InputSnapshot& _input, float _dt)
 {
 
-}
-
-Camera3D FpsCamera::GetCamera() const
-{
-  return MakePerspectiveCamera(GetPosition(), GetTarget());
 }
 
 void FpsCamera::Reset()

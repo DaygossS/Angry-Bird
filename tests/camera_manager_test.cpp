@@ -3,7 +3,6 @@
 #include "raylib.h"
 
 #include "camera_manager.h"
-#include "camera_utils.h"
 #include "i_camera_controller.h"
 #include "input_snapshot.h"
 #include "orbit_camera.h"
@@ -17,15 +16,21 @@ namespace
 using test::ExpectVector3Near;
 using test::kPositionTolerance;
 
+// Fausse caméra : toujours en _position, regarde l'origine.
 class FakeCameraController : public ICameraController
 {
  public:
-  void Update(const InputSnapshot&, float) override {}
-  Camera3D GetCamera() const override
+  explicit FakeCameraController(Vector3 _position = {5.0f, 2.0f, 5.0f})
+      : m_position(_position)
   {
-    return MakePerspectiveCamera({5.0f, 2.0f, 5.0f}, {0.0f, 0.0f, 0.0f});
   }
+  void Update(const InputSnapshot&, float) override {}
   void Reset() override {}
+  Vector3 GetPosition() const override { return m_position; }
+  Vector3 GetTarget() const override { return {0.0f, 0.0f, 0.0f}; }
+
+ private:
+  Vector3 m_position;
 };
 
 // Fausse caméra « espion » : compte combien de fois Update() est appelée.
@@ -75,6 +80,31 @@ TEST(Camera, ManagerForwardsUpdateToActiveController)
   // Check : seule la caméra active reçoit les Update()
   EXPECT_EQ(active.GetUpdateCount(), 2);
   EXPECT_EQ(inactive.GetUpdateCount(), 0);
+}
+
+// Test bonus : le tableau de caméras et la touche « caméra suivante ».
+TEST(Camera, ManagerCyclesThroughCameraTable)
+{
+  // Prepare : 3 caméras à des positions différentes
+  FakeCameraController first({1.0f, 0.0f, 0.0f});
+  FakeCameraController second({2.0f, 0.0f, 0.0f});
+  FakeCameraController third({3.0f, 0.0f, 0.0f});
+  CameraManager manager;
+  manager.AddCamera(&first);
+  manager.AddCamera(&second);
+  manager.AddCamera(&third);
+  InputSnapshot next;
+  next.next_camera_pressed = true;
+
+  // Run + Check : la 1re ajoutée est active, puis 2e, 3e, et retour à 1re
+  EXPECT_EQ(manager.GetCameraCount(), 3);
+  EXPECT_FLOAT_EQ(manager.GetCamera().position.x, 1.0f);
+  manager.Update(next, 1.0f / 60.0f);
+  EXPECT_FLOAT_EQ(manager.GetCamera().position.x, 2.0f);
+  manager.Update(next, 1.0f / 60.0f);
+  EXPECT_FLOAT_EQ(manager.GetCamera().position.x, 3.0f);
+  manager.Update(next, 1.0f / 60.0f);
+  EXPECT_FLOAT_EQ(manager.GetCamera().position.x, 1.0f);
 }
 
 }  // namespace

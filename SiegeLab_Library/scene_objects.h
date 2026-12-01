@@ -25,10 +25,15 @@
 //     version de Draw() grâce au polymorphisme (pas de if sur le type,
 //     pas de dynamic_cast — c'est interdit par l'énoncé).
 //
-// ⚠️ À DEMANDER À TON PROF : l'énoncé dit ObjectPool<std::unique_ptr<
-// GameEntity>, N>, mais les conventions du cours INTERDISENT les
-// pointeurs intelligents. Ton pool accepte les deux : demande lequel il
-// veut avant de coder SceneObjects.
+// ⚠️ PAS DE std::unique_ptr (confirmé par le prof). Deux façons de faire :
+//   a) UN POOL PAR TYPE CONCRET : ObjectPool<StandardProjectile, N>,
+//      ObjectPool<PillarBlock, N>... Les objets sont rangés directement
+//      dans le pool, sans pointeur. Simple et sûr, mais un pool par type.
+//   b) UN SEUL POOL DE POINTEURS BRUTS : ObjectPool<GameEntity*, N>.
+//      CreateEntity<T> fait « new T », et la destruction fait « delete ».
+//      C'est là que le destructeur VIRTUEL de GameEntity est vital :
+//      sans lui, delete sur un GameEntity* oublie la partie fille.
+//   Le (a) est plus facile pour débuter.
 //
 // 💡 Fais SceneObjects EN DERNIER : d'abord un projectile et des blocs
 // qui marchent en variables simples dans le main, ensuite on les range.
