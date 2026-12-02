@@ -1,180 +1,298 @@
 #include "pch.h"
 #include "game_controller.h"
 
+#include <algorithm>
+
 #include "raylib.h"
 
-// =========================================================================
-// OBJECTIF : vider le main (demande du prof). À la fin, main.cpp doit
-// ressembler à ça, et c'est tout :
-//
-//   int main()
-//   {
-//     SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI
-//                    | FLAG_MSAA_4X_HINT);
-//     InitWindow(1280, 720, "SiegeLab");
-//     SearchAndSetResourceDir("resources");
-//     {
-//       siege_lab::GameController game;
-//       game.Run();
-//     }  // <- game est détruit ICI, avant CloseWindow() : bon ordre
-//     CloseWindow();
-//     return 0;
-//   }
-//
-// Tout le reste du main actuel se DÉPLACE dans les fonctions ci-dessous.
-// =========================================================================
+#include "WorldConvention.h"
 
 namespace siege_lab
 {
 
 namespace
 {
+
 constexpr float kFixedDeltaTime = 1.0f / 60.0f;  // énoncé : dt fixe
+// Si une frame dure très longtemps (point d'arrêt, fenêtre déplacée...),
+// on ne rattrape pas plus de 0.25 s d'un coup, sinon le jeu « gèle ».
+constexpr float kMaxFrameTime = 0.25f;
+// TEMPORAIRE : durée du faux vol, en attendant le vrai projectile.
+constexpr float kTemporaryFlightDuration = 1.5f;
 
 // Le tableau de touches (énoncé 00, tableau « Controls »).
-// ⚠️ Ton binôme a fait la même idée dans son InputController (branche S1,
+// ⚠️ Ton binôme a la même idée dans son InputController (branche S1,
 // tableau raylibKeys) : à la fusion, gardez UN seul des deux.
 constexpr KeyBinding kKeyBindings[] = {
     {KEY_ENTER, InputAction::kStart},
     {KEY_R, InputAction::kRestart},
     {KEY_SPACE, InputAction::kFire},
     {KEY_C, InputAction::kNextCamera},
+    {KEY_K, InputAction::kDebugDestroyCage},
 };
+
+// Un axe de -1 à +1 à partir de deux touches : +1 si la touche « plus »
+// est enfoncée, -1 si c'est la « moins », 0 si aucune (ou les deux).
+float ReadAxis(int _positive_key, int _negative_key)
+{
+  return static_cast<float>(IsKeyDown(_positive_key))
+         - static_cast<float>(IsKeyDown(_negative_key));
+}
+
+// raylib et Cyclone ont chacun leur Vector3 : conversion de l'un à l'autre.
+::Vector3 ToRaylib(const cyclone::Vector3& _vector)
+{
+  return {static_cast<float>(_vector.x), static_cast<float>(_vector.y),
+          static_cast<float>(_vector.z)};
+}
+
 }  // namespace
 
 GameController::GameController()
-    : m_static_perspective({-1.0f, 15.0f, 20.0f}, {-1.0f, 0.0f, 0.0f},
+    : m_audio_feedback(&m_sound_bank),
+      m_static_perspective({-1.0f, 15.0f, 20.0f}, {-1.0f, 0.0f, 0.0f},
                            StaticProjection::kPerspective),
       m_static_orthographic({-1.0f, 15.0f, 20.0f}, {-1.0f, 0.0f, 0.0f},
                             StaticProjection::kOrthographic),
       m_orbit_camera({-1.0f, 0.0f, 0.0f}, 25.0f, 90.0f),
       m_fps_camera(3.0f, 0.5f),
       m_free_camera({-8.0f, 2.0f, 0.0f}, 0.0f, 0.0f, 5.0f),
+      m_playing_state(&m_audio_feedback),
+      m_game_over_state(&m_audio_feedback),
       m_state_machine(&m_start_state, &m_playing_state, &m_game_over_state)
 {
-  // (La liste ci-dessus est déjà écrite : ce sont les valeurs de ton main.
-  // La syntaxe « : membre(valeurs), ... » construit chaque membre.)
-  //
-  // TODO : ce qui reste de la préparation du main :
-  // 1. Réglages des caméras : SetAngles(0, 36.87) sur l'orbitale,
-  //    SetAcceleration(10, 20) sur la libre.
-  // 2. Ranger les 5 caméras dans le TABLEAU du manager avec AddCamera(&...)
-  //    dans l'ordre où la touche C doit les faire défiler. La 1re ajoutée
-  //    devient active toute seule.
-  // 3. Démarrer la machine à états : m_state_machine.Start(m_context);
-  //    (elle appellera StartState::OnEnter, qui remet la partie à zéro).
+  SetupCameras();
+  // Appelle StartState::OnEnter : la partie est prête dès le départ.
+  m_state_machine.Start(m_context);
+}
+
+void GameController::SetupCameras()
+{
+  // Même point de vue que la caméra fixe : 25 m = racine(15² + 20²),
+  // 36.87° = atan(15 / 20).
+  m_orbit_camera.SetStartAngles(0.0f, 36.87f);
+  m_free_camera.SetAcceleration(10.0f, 20.0f);
+  // L'ordre d'ajout = l'ordre de défilement avec la touche C.
+  m_camera_manager.AddCamera(&m_static_perspective);
+  m_camera_manager.AddCamera(&m_static_orthographic);
+  m_camera_manager.AddCamera(&m_orbit_camera);
+  m_camera_manager.AddCamera(&m_free_camera);
+  m_camera_manager.AddCamera(&m_fps_camera);
 }
 
 void GameController::Run()
 {
-  // TODO : la boucle du main, en version « pas fixe » (énoncé PR05) :
-  //   tant que la fenêtre n'est pas fermée (WindowShouldClose) :
-  //   1. ProcessInput();
-  //   2. Les caméras bougent à chaque FRAME (la souris aussi) :
-  //      m_camera_manager.Update(m_input, GetFrameTime());
-  //   3. La logique de jeu avance par pas FIXES de 1/60 s :
-  //      - ajouter GetFrameTime() à m_time_accumulator ;
-  //      - TANT QUE l'accumulateur >= kFixedDeltaTime :
-  //          FixedTick(kFixedDeltaTime) ; retirer kFixedDeltaTime.
-  //      Ainsi, à 30 FPS on fait 2 pas par frame, à 144 FPS souvent 0 :
-  //      la physique va à la même vitesse partout.
-  //   4. Draw();
+  m_sound_bank.Load();  // la carte son est ouverte par le main
+  while (!WindowShouldClose())
+  {
+    ProcessInput();
+    // Les caméras bougent à chaque FRAME, comme la souris.
+    m_camera_manager.Update(m_input, GetFrameTime());
+    m_input.next_camera_pressed = false;
+    // Le jeu avance par pas FIXES : à 30 FPS, 2 pas par frame ; à 144 FPS,
+    // souvent 0. La partie va donc à la même vitesse sur tous les PC.
+    m_time_accumulator =
+        std::min(m_time_accumulator + GetFrameTime(), kMaxFrameTime);
+    while (m_time_accumulator >= kFixedDeltaTime)
+    {
+      FixedTick(kFixedDeltaTime);
+      m_time_accumulator -= kFixedDeltaTime;
+    }
+    Draw();
+  }
+  m_sound_bank.Unload();  // AVANT que le main ferme la carte son
 }
 
 void GameController::ProcessInput()
 {
-  // TODO : remettre m_input à neuf (m_input = InputSnapshot{};), puis
-  // appeler ReadActions() et ReadAxes().
+  ReadActions();
+  ReadAxes();
 }
 
 void GameController::ReadActions()
 {
-  // TODO : parcourir kKeyBindings avec une boucle « for (const KeyBinding&
-  // binding : kKeyBindings) ». Pour chaque ligne :
-  //   1. index = static_cast<std::size_t>(binding.action) ;
-  //   2. down = IsKeyDown(binding.key) : la touche est enfoncée MAINTENANT ;
-  //   3. pressed = down && !m_was_down[index] : elle est enfoncée
-  //      maintenant MAIS ne l'était pas à la frame d'avant = un APPUI ;
-  //   4. m_was_down[index] = down : on s'en souvient pour la frame suivante ;
-  //   5. si pressed, mettre le bon champ de m_input à true selon l'action
-  //      (un switch sur binding.action : kStart -> start_pressed, etc.).
-  // Résultat : plus AUCUN IsKeyPressed dans le projet, et changer une
-  // touche = changer une ligne du tableau.
-  // Astuce : un switch de 4 cas fait vite 15 lignes ; s'il dépasse, mets-le
-  // dans une petite fonction à part (SetActionPressed(action)).
+  for (const KeyBinding& binding : kKeyBindings)
+  {
+    const std::size_t index = static_cast<std::size_t>(binding.action);
+    const bool is_down = IsKeyDown(binding.key);
+    // APPUI = enfoncée maintenant MAIS pas à la frame d'avant.
+    if (is_down && !m_was_down[index])
+    {
+      SetActionPressed(binding.action);
+    }
+    m_was_down[index] = is_down;
+  }
+}
+
+// On met le drapeau à true, mais on ne le remet JAMAIS à false ici : c'est
+// FixedTick qui le « consomme ». Sinon, à 144 FPS, un appui fait pendant
+// une frame sans pas de jeu serait perdu.
+void GameController::SetActionPressed(InputAction _action)
+{
+  switch (_action)
+  {
+    case InputAction::kStart:
+      m_input.start_pressed = true;
+      break;
+    case InputAction::kRestart:
+      m_input.restart_pressed = true;
+      break;
+    case InputAction::kFire:
+      m_input.fire_pressed = true;
+      break;
+    case InputAction::kNextCamera:
+      m_input.next_camera_pressed = true;
+      break;
+    case InputAction::kDebugDestroyCage:
+      OnCageDestroyed();
+      break;
+    case InputAction::kCount:
+      break;
+  }
 }
 
 void GameController::ReadAxes()
 {
-  // TODO : DÉPLACER ici les lignes « input.... = ... » du main
-  // (clic droit, GetMouseDelta, molette, flèches, Page haut / Page bas),
-  // en écrivant m_input.xxx au lieu de input.xxx.
-  // Pense aux static_cast<float>(...) pour les soustractions de IsKeyDown.
+  // Les axes sont « continus » : on les relit en entier à chaque frame.
+  m_input.orbit_drag_held = IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
+  m_input.mouse_delta = GetMouseDelta();
+  m_input.wheel_move = GetMouseWheelMove();
+  m_input.orbit_axis_x = ReadAxis(KEY_RIGHT, KEY_LEFT);
+  m_input.orbit_axis_y = ReadAxis(KEY_UP, KEY_DOWN);
+  m_input.move_forward = ReadAxis(KEY_UP, KEY_DOWN);
+  m_input.move_right = ReadAxis(KEY_RIGHT, KEY_LEFT);
+  m_input.move_up = ReadAxis(KEY_PAGE_UP, KEY_PAGE_DOWN);
 }
 
 void GameController::FixedTick(float _dt)
 {
-  // TODO : un pas de jeu.
-  // 1. m_state_machine.Update(m_context, m_input, _dt);
-  // 2. Les appuis ne doivent compter qu'UNE fois, même si on fait 2 pas
-  //    dans la même frame : remettre start_pressed, restart_pressed et
-  //    fire_pressed de m_input à false.
-  // 3. Si m_context.fire_requested : (plus tard) créer le projectile avec
-  //    le code de ton binôme (Launcher + Projectile), puis remettre
-  //    fire_requested à false.
-  // 4. Si m_context.reset_requested : Restart(), puis remettre à false.
-  // 5. Plus tard (énoncé M6 / PhysicsWorld) : faire avancer la physique
-  //    UNE fois ici, puis mettre à jour m_context.projectile_in_flight et
-  //    m_context.world_is_quiet selon les vitesses des corps.
+  m_state_machine.Update(m_context, m_input, _dt);
+  ConsumePressedActions();
+  // Les états DEMANDENT, le GameController FAIT (voir game_context.h).
+  if (m_context.fire_requested)
+  {
+    m_context.fire_requested = false;
+    LaunchProjectile();
+  }
+  UpdateTemporaryProjectile(_dt);
+  if (m_context.reset_requested)
+  {
+    m_context.reset_requested = false;
+    Restart();
+  }
+}
+
+void GameController::ConsumePressedActions()
+{
+  // Un appui ne doit compter qu'UNE fois, même si on fait 2 pas dans la
+  // même frame : après le 1er pas, on l'efface.
+  m_input.start_pressed = false;
+  m_input.restart_pressed = false;
+  m_input.fire_pressed = false;
+}
+
+void GameController::LaunchProjectile()
+{
+  // TEMPORAIRE : ici viendra le vrai tir (Launcher + Projectile Cyclone de
+  // la branche S1). En attendant, on simule un vol de 1.5 s pour que la
+  // machine à états puisse détecter la défaite.
+  m_temporary_flight_time = kTemporaryFlightDuration;
+}
+
+void GameController::UpdateTemporaryProjectile(float _dt)
+{
+  // TEMPORAIRE : à remplacer par « le projectile Cyclone est-il encore en
+  // mouvement ? » et « les corps sont-ils calmes ? » (énoncé M10, étape 3).
+  if (!m_context.projectile_in_flight)
+  {
+    return;
+  }
+  m_temporary_flight_time -= _dt;
+  if (m_temporary_flight_time <= 0.0f)
+  {
+    m_context.projectile_in_flight = false;
+  }
 }
 
 void GameController::Restart()
 {
-  // TODO (GS04, GS06 — quand les objets de ton binôme existeront) :
-  // 1. se désabonner des événements de collision ;
-  // 2. vider l'historique des paires de collision ;
-  // 3. détruire proprement les entités (SceneObjects, dans le bon ordre :
-  //    d'abord désenregistrer de la physique, ensuite détruire) ;
-  // 4. reconstruire le niveau (pilier, cube, cage) ;
-  // 5. se réabonner UNE seule fois.
-  // Pour l'instant : remettre les caméras à zéro avec leur Reset().
+  // Plus tard (GS04, GS06), quand les objets de S1 seront fusionnés :
+  // se désabonner, vider les paires de collision, détruire les entités
+  // (désenregistrer de la physique AVANT de détruire), reconstruire le
+  // niveau, se réabonner UNE fois.
+  m_audio_feedback.Reset();
+  m_temporary_flight_time = 0.0f;
+  m_static_perspective.Reset();
+  m_static_orthographic.Reset();
+  m_orbit_camera.Reset();
+  m_free_camera.Reset();
+  m_fps_camera.Reset();
 }
 
 void GameController::OnCageDestroyed()
 {
-  // TODO (GS02) : ajouter 1 à m_context.pending_cage_destructions.
-  // C'est PlayingState qui décidera au prochain pas si c'est une victoire.
+  // On n'agit pas tout de suite : on ajoute un événement, et c'est
+  // PlayingState qui décidera au prochain pas si c'est une victoire.
+  ++m_context.pending_cage_destructions;
+  if (m_state_machine.GetCurrentId() == GameStateId::kPlaying
+      && m_context.cages_left > 0)
+  {
+    m_audio_feedback.OnCageBroken();
+  }
 }
 
 void GameController::Draw() const
 {
-  // TODO : DÉPLACER ici le dessin du main :
-  //   BeginDrawing(); ClearBackground(RAYWHITE);
-  //   BeginMode3D(m_camera_manager.GetCamera());
-  //   DrawScene();
-  //   EndMode3D();
-  //   DrawHud();
-  //   EndDrawing();
+  BeginDrawing();
+  ClearBackground(RAYWHITE);
+  BeginMode3D(m_camera_manager.GetCamera());
+  DrawScene();
+  EndMode3D();
+  DrawHud();
+  DrawFPS(GetScreenWidth() - 100, 20);
+  EndDrawing();
 }
 
 void GameController::DrawScene() const
 {
-  // TODO : DÉPLACER ici DrawPlane, DrawGrid, la sphère du lanceur et le
-  // cube du main. (Pour le lanceur, il te faudra #include
-  // "WorldConvention.h" en haut de ce fichier.)
-  // Plus tard : dessiner toutes les entités de SceneObjects avec leur
-  // Draw() virtuel.
+  DrawPlane({0.0f, 0.0f, 0.0f}, {40.0f, 20.0f}, LIGHTGRAY);
+  DrawGrid(40, 1.0f);
+  DrawSphere(ToRaylib(SiegeLab::GetLauncherPosition()), 0.3f, ORANGE);
+  DrawCube({6.0f, 1.5f, 0.0f}, 0.5f, 3.0f, 0.5f, DARKBLUE);
+  // TEMPORAIRE : la cage de l'énoncé (centre (3.6, 0.65, 0), 0.7 × 1.3 ×
+  // 1 m), en fil de fer, tant qu'elle n'est pas cassée. Sera remplacée par
+  // le vrai CageBlock (M8).
+  if (m_context.cages_left > 0)
+  {
+    DrawCubeWires({3.6f, 0.65f, 0.0f}, 0.7f, 1.3f, 1.0f, RED);
+  }
 }
 
+// La police par défaut de raylib n'a pas d'accents : textes sans accent.
 void GameController::DrawHud() const
 {
-  // TODO : un texte différent selon m_state_machine.GetCurrentId() :
-  //   - kStart    : « Appuie sur Entrée pour jouer » ;
-  //   - kPlaying  : projectiles restants et score (TextFormat("Score : %d",
-  //                 m_context.score) fabrique le texte) ;
-  //   - kGameOver : « Victoire ! » ou « Défaite... » selon
-  //                 m_context.result, puis « R pour recommencer ».
-  // Et DrawFPS(...) comme dans le main.
+  const GameStateId state = m_state_machine.GetCurrentId();
+  if (state == GameStateId::kStart)
+  {
+    DrawText("SIEGE LAB", 20, 20, 40, DARKGRAY);
+    DrawText("[Entree] jouer   [C] camera suivante", 20, 70, 20, GRAY);
+  }
+  else if (state == GameStateId::kPlaying)
+  {
+    DrawText(TextFormat("Projectiles : %d   Score : %d",
+                        m_context.rounds_left, m_context.score),
+             20, 20, 20, DARKGRAY);
+    DrawText("[Espace] tirer  [C] camera  [R] menu  [K] casser la cage",
+             20, 50, 20, GRAY);
+  }
+  else
+  {
+    const bool won = m_context.result == GameResult::kWin;
+    DrawText(won ? "VICTOIRE !" : "DEFAITE...", 20, 20, 40,
+             won ? DARKGREEN : MAROON);
+    DrawText(TextFormat("Score : %d   [R] recommencer", m_context.score),
+             20, 70, 20, GRAY);
+  }
 }
 
 GameStateId GameController::GetStateId() const

@@ -15,38 +15,39 @@ GameStateMachine::GameStateMachine(IGameState* _start,
 
 void GameStateMachine::Start(GameContext& _context)
 {
-  // TODO (GS07) :
-  // 1. Si la machine est déjà démarrée (m_is_started), ne rien faire.
-  // 2. Sinon : se souvenir qu'elle est démarrée, mettre m_current sur
-  //    kStart, et appeler OnEnter(_context) sur l'état Start.
-  //    Indice : GetState(m_current) te donne le bon pointeur, et on
-  //    appelle une fonction sur un pointeur avec -> .
+  // Un 2e appel ne doit pas rappeler Start.OnEnter() (GS07).
+  if (m_is_started)
+  {
+    return;
+  }
+  m_is_started = true;
+  m_current = GameStateId::kStart;
+  GetState(m_current)->OnEnter(_context);
 }
 
 void GameStateMachine::TransitionTo(GameStateId _next, GameContext& _context)
 {
-  // TODO (GS07, GS08) :
-  // 1. Sortir tout de suite (return) si _next == m_current (no-op) OU si
-  //    m_is_transitioning est vrai (on est déjà en train de changer).
-  // 2. m_is_transitioning = true;  (« je commence une transition »)
-  // 3. OnExit(_context) sur l'état ACTUEL.
-  // 4. m_current = _next;
-  // 5. OnEnter(_context) sur le NOUVEL état.
-  // 6. m_is_transitioning = false;
-  // Pourquoi le drapeau ? Si un OnEnter demandait lui-même une transition,
-  // on rentrerait dans TransitionTo pendant qu'on y est déjà, et les
-  // OnEnter/OnExit seraient appelés dans le désordre (énoncé : « prevent
-  // reentrant lifecycle calls »).
+  // GS08 : aller vers l'état où l'on est déjà ne fait rien.
+  // Réentrance : si un OnEnter/OnExit redemandait une transition pendant
+  // qu'on est en train d'en faire une, on l'ignore pour ne jamais mélanger
+  // l'ordre des appels.
+  if (_next == m_current || m_is_transitioning)
+  {
+    return;
+  }
+  m_is_transitioning = true;
+  GetState(m_current)->OnExit(_context);   // on quitte l'ancien...
+  m_current = _next;
+  GetState(m_current)->OnEnter(_context);  // ...puis on entre dans le neuf
+  m_is_transitioning = false;
 }
 
 void GameStateMachine::Update(GameContext& _context,
                               const InputSnapshot& _input, float _dt)
 {
-  // TODO :
-  // 1. Demander à l'état actuel ce qu'il veut faire :
-  //    const GameStateId next = GetState(m_current)->Update(...);
-  // 2. TransitionTo(next, _context);
-  //    (si next == m_current, TransitionTo ne fera rien : c'est voulu)
+  // L'état actuel fait son travail et DIT où aller ; la machine décide.
+  const GameStateId next = GetState(m_current)->Update(_context, _input, _dt);
+  TransitionTo(next, _context);
 }
 
 GameStateId GameStateMachine::GetCurrentId() const
@@ -56,9 +57,7 @@ GameStateId GameStateMachine::GetCurrentId() const
 
 IGameState* GameStateMachine::GetState(GameStateId _id) const
 {
-  // (Déjà écrite pour toi : si elle renvoyait nullptr, utiliser -> dessus
-  // ferait planter TOUT le programme de tests, pas juste un test.)
-  // Une enum class ne se convertit pas toute seule en nombre : il faut
+  // Une enum class ne se convertit pas toute seule en nombre :
   // static_cast. kStart vaut 0, kPlaying 1, kGameOver 2.
   return m_states[static_cast<std::size_t>(_id)];
 }

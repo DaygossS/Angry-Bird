@@ -1,8 +1,14 @@
 #include "pch.h"
 #include "playing_state.h"
 
+#include "audio_feedback.h"
+
 namespace siege_lab
 {
+
+PlayingState::PlayingState(AudioFeedback* _audio) : m_audio(_audio)
+{
+}
 
 GameStateId PlayingState::GetId() const
 {
@@ -11,8 +17,9 @@ GameStateId PlayingState::GetId() const
 
 void PlayingState::OnEnter(GameContext& _context)
 {
-  // TODO : remettre les deux minuteries de défaite (rest_time et
-  // settling_time, dans game_context.h) à 0.
+  // Les minuteries de défaite repartent de zéro à chaque partie.
+  _context.rest_time = 0.0f;
+  _context.settling_time = 0.0f;
 }
 
 void PlayingState::OnExit(GameContext& _context)
@@ -23,65 +30,84 @@ void PlayingState::OnExit(GameContext& _context)
 GameStateId PlayingState::Update(GameContext& _context,
                                  const InputSnapshot& _input, float _dt)
 {
-  // TODO : appeler les étapes DANS CET ORDRE.
-  // 1. Si R vient d'être appuyé : renvoyer kStart (retour au menu).
-  // 2. HandleFire(_context, _input);
-  // 3. Si HandleCageDestroyed(_context) renvoie true :
-  //      _context.result = GameResult::kWin;  puis renvoyer kGameOver.
-  // 4. Si HandleLoseCheck(_context, _dt) renvoie true :
-  //      _context.result = GameResult::kLose; puis renvoyer kGameOver.
-  // 5. Sinon, renvoyer GetId() : on continue à jouer.
+  if (_input.restart_pressed)
+  {
+    return GameStateId::kStart;
+  }
+  HandleFire(_context, _input);
+  // La victoire est testée AVANT la défaite : si la cage casse au moment
+  // où le dernier projectile s'arrête, c'est une victoire.
+  if (HandleCageDestroyed(_context))
+  {
+    _context.result = GameResult::kWin;
+    return GameStateId::kGameOver;
+  }
+  if (HandleLoseCheck(_context, _dt))
+  {
+    _context.result = GameResult::kLose;
+    return GameStateId::kGameOver;
+  }
   return GetId();
 }
 
 void PlayingState::HandleFire(GameContext& _context,
                               const InputSnapshot& _input) const
 {
-  // TODO (GS05) : si Espace vient d'être appuyé (fire_pressed) ET qu'il
-  // reste au moins un projectile (rounds_left > 0) :
-  //   - un projectile de moins (rounds_left) ;
-  //   - un tir de plus (shots_fired) ;
-  //   - fire_requested = true : le GameController créera le vrai
-  //     projectile Cyclone (le code de ton binôme) ;
-  //   - projectile_in_flight = true : un projectile vole maintenant.
-  // Pourquoi « pressed » et pas « down » ? Si on maintient Espace pendant
-  // 10 frames, fire_pressed n'est vrai qu'à la 1re : 1 seul tir (GS05).
+  // fire_pressed n'est vrai qu'à la frame de l'APPUI : maintenir Espace
+  // 10 frames ne donne qu'un seul tir (GS05, AU01).
+  if (!_input.fire_pressed || _context.rounds_left <= 0)
+  {
+    return;
+  }
+  --_context.rounds_left;
+  ++_context.shots_fired;
+  // L'état ne crée pas le projectile lui-même (il ne connaît pas Cyclone) :
+  // il le DEMANDE au GameController, qui s'en charge au même pas.
+  _context.fire_requested = true;
+  _context.projectile_in_flight = true;
+  if (m_audio != nullptr)
+  {
+    m_audio->OnShot();
+  }
 }
 
 bool PlayingState::HandleCageDestroyed(GameContext& _context) const
 {
-  // TODO (GS02) : traiter chaque événement reçu, un par un.
-  // Tant que pending_cage_destructions > 0 :
-  //   - en retirer un (--) ;
-  //   - S'IL RESTE une cage (cages_left > 0) : une cage de moins, et
-  //     kCageScore points de plus.
-  //     Le « s'il reste » est la protection contre les DOUBLONS : un 2e
-  //     événement pour la même cage ne doit rien rapporter (GS02).
-  // À la fin, renvoyer true s'il ne reste plus aucune cage... mais
-  // seulement si au moins un événement vient d'arriver (sinon, une partie
-  // commencée avec 0 cage serait gagnée tout de suite). Indice : retiens
-  // dans une variable locale si la boucle a tourné au moins une fois.
-  return false;
+  bool received_event = false;
+  while (_context.pending_cage_destructions > 0)
+  {
+    --_context.pending_cage_destructions;
+    received_event = true;
+    // Protection contre les doublons : un 2e événement pour une cage déjà
+    // comptée ne rapporte rien (GS02).
+    if (_context.cages_left > 0)
+    {
+      --_context.cages_left;
+      _context.score += kCageScore;
+    }
+  }
+  // « received_event » évite de gagner tout de suite une partie qui
+  // commencerait avec 0 cage.
+  return received_event && _context.cages_left == 0;
 }
 
 bool PlayingState::HandleLoseCheck(GameContext& _context, float _dt) const
 {
-  // TODO (GS03, GS09) : on ne peut perdre que si :
-  //   - il ne reste AUCUN projectile (rounds_left == 0), ET
-  //   - aucun projectile ne vole encore (!projectile_in_flight).
-  // Sinon : remettre rest_time et settling_time à 0, et renvoyer false.
-  //
-  // Si on peut perdre, on attend que le monde se calme :
-  //   - settling_time augmente de _dt à CHAQUE pas (minuterie de sécurité);
-  //   - rest_time augmente de _dt si world_is_quiet, sinon il revient à 0
-  //     (il faut un calme CONTINU, pas cumulé) ;
-  //   - perdu si rest_time >= kMinRestTime (GS03 : tout est calme depuis
-  //     1 s) OU si settling_time >= kSettlingTimeout (GS09 : une boîte
-  //     tremble sans fin, on ne veut pas rester bloqué pour toujours).
-  // ⚠️ GS09 : additionner 300 fois 1/60 en float ne donne pas EXACTEMENT
-  // 5.0 (erreurs d'arrondi). Si ton test échoue de justesse, compare avec
-  // une toute petite marge : settling_time + 0.0001f >= kSettlingTimeout.
-  return false;
+  // On ne peut perdre que s'il n'y a plus de munitions ET plus rien en vol.
+  if (_context.rounds_left > 0 || _context.projectile_in_flight)
+  {
+    _context.rest_time = 0.0f;
+    _context.settling_time = 0.0f;
+    return false;
+  }
+  // Minuterie de sécurité : avance quoi qu'il arrive (GS09).
+  _context.settling_time += _dt;
+  // Minuterie de calme : il faut un calme CONTINU, donc elle repart à 0
+  // dès que quelque chose bouge (GS03).
+  _context.rest_time = _context.world_is_quiet ? _context.rest_time + _dt
+                                               : 0.0f;
+  return _context.rest_time >= kMinRestTime
+         || _context.settling_time >= kSettlingTimeout;
 }
 
 }  // namespace siege_lab

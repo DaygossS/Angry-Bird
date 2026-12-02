@@ -11,30 +11,30 @@ GameStateId StartState::GetId() const
 
 void StartState::OnEnter(GameContext& _context)
 {
-  // TODO (GS01, GS04) : remettre la partie à zéro.
-  // 1. Le plus simple : remplacer tout le contexte par un contexte neuf.
-  //    GameContext{} construit un contexte avec les valeurs par défaut
-  //    écrites dans game_context.h (3 projectiles, 1 cage, score 0...).
-  //    Une seule ligne : _context = ...;
-  // 2. PUIS (pas avant, sinon l'étape 1 l'effacerait !) mettre
-  //    reset_requested à true : le GameController verra ce drapeau et
-  //    reconstruira la scène (détruire les vieux objets, recréer pilier,
-  //    cube, cage, se réabonner aux événements — tests GS04 et GS06).
+  // Nouvelle partie : on remplace tout le contexte par un contexte neuf,
+  // avec les valeurs par défaut de game_context.h (3 projectiles, 1 cage,
+  // score 0, aucun résultat...).
+  _context = GameContext{};
+  // PUIS on demande au GameController de reconstruire la scène. Dans cet
+  // ordre : écrit avant, ce drapeau aurait été effacé par la ligne du
+  // dessus.
+  _context.reset_requested = true;
 }
 
 void StartState::OnExit(GameContext& _context)
 {
-  // Rien à faire en sortant de l'écran de départ.
+  // Rien à faire en quittant l'écran de départ.
 }
 
 GameStateId StartState::Update(GameContext& _context,
                                const InputSnapshot& _input, float _dt)
 {
-  // TODO (GS01) :
-  // - si la touche Entrée vient d'être appuyée (regarde les champs
-  //   « ..._pressed » de input_snapshot.h), renvoyer kPlaying ;
-  // - sinon renvoyer GetId() pour rester ici.
-  // ⚠️ Espace (fire_pressed) ne doit RIEN faire ici : aucun tir (GS01).
+  // Seule Entrée fait quelque chose ici. Espace est volontairement
+  // ignorée : on ne tire pas depuis le menu (GS01).
+  if (_input.start_pressed)
+  {
+    return GameStateId::kPlaying;
+  }
   return GetId();
 }
 

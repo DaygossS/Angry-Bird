@@ -36,9 +36,16 @@ void OrbitCamera::Update(const InputSnapshot& _input, float _dt)
 
 void OrbitCamera::Reset()
 {
-  m_yaw = 0.f;
-  m_pitch = 0.f;
+  SetAngles(m_initial_yaw, m_initial_pitch);
   SetDistance(m_initial_distance);
+}
+
+void OrbitCamera::SetStartAngles(float _yaw_degrees, float _pitch_degrees)
+{
+  // On retient les angles de départ (pour Reset) et on les applique.
+  m_initial_yaw = _yaw_degrees;
+  m_initial_pitch = _pitch_degrees;
+  SetAngles(_yaw_degrees, _pitch_degrees);
 }
 
 void OrbitCamera::SetAngles(float _yaw_degrees, float _pitch_degrees)

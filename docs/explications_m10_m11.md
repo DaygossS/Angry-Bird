@@ -1,0 +1,372 @@
+# Siege Lab — Machine à états (M10) et audio (M11) : choix et explications
+
+Ce document explique **ce qui a été fait, comment, et surtout pourquoi**,
+pour pouvoir le défendre à l'oral. Il couvre aussi les retours du prof
+(pool, caméras, tableau de touches) et ce qui reste à faire.
+
+---
+
+## 1. Vue d'ensemble
+
+```
+main.cpp
+ └─ GameController              (le chef d'orchestre : possède tout)
+     ├─ SoundBank               (les vrais sons, raylib)
+     ├─ AudioFeedback           (décide QUAND jouer un son)
+     ├─ 5 caméras + CameraManager
+     ├─ StartState / PlayingState / GameOverState   (les 3 états)
+     ├─ GameStateMachine        (sait dans quel état on est)
+     ├─ GameContext             (les DONNÉES de la partie)
+     └─ InputSnapshot           (la « photo » des touches de la frame)
+```
+
+**Le main** ne fait plus que : ouvrir la fenêtre, ouvrir la carte son,
+créer un `GameController`, appeler `Run()`, puis tout refermer dans le bon
+ordre. *(Demande du prof : « presque rien dans le main ».)*
+
+**Une frame de jeu** (`GameController::Run`) :
+1. `ProcessInput()` : on lit le clavier et la souris **une seule fois**, et
+   on range tout dans `m_input` (un `InputSnapshot`).
+2. Les caméras bougent (à chaque frame, comme la souris).
+3. La logique de jeu avance par **pas fixes de 1/60 s** (`FixedTick`).
+4. `Draw()` : on dessine.
+
+---
+
+## 2. La machine à états (M10)
+
+### 2.1 Le pattern « State » : pourquoi ?
+
+Le jeu a 3 situations très différentes : le menu (`Start`), la partie
+(`Playing`), la fin (`GameOver`). Chacune réagit différemment aux mêmes
+touches : Espace tire en `Playing` mais ne fait rien ailleurs ; R ramène au
+menu depuis `Playing` ou `GameOver`, etc.
+
+**Sans pattern**, on aurait un gros `switch (etat)` dans chaque fonction,
+qui grossit à chaque nouvelle règle. **Avec le pattern State**, chaque état
+est une classe qui ne contient **que ses propres règles**. Ajouter un état
+= ajouter une classe, sans toucher aux autres.
+
+C'est exactement le diagramme de l'énoncé : une interface `IGameState`,
+3 classes qui l'implémentent, et une `GameStateMachine`.
+
+### 2.2 Les rôles de chacun
+
+| Classe | Rôle | Ce qu'elle NE fait PAS |
+|---|---|---|
+| `IGameState` | L'interface : `OnEnter`, `OnExit`, `Update`, `GetId` | Aucun code (que des `= 0`) |
+| `StartState` | Remet la partie à zéro, attend Entrée | Ne tire pas |
+| `PlayingState` | Tir, victoire, défaite | Ne crée pas le projectile elle-même |
+| `GameOverState` | Affiche le résultat, joue le son, attend R | Ne tire plus |
+| `GameStateMachine` | Sait où on est, fait les transitions | Ne connaît aucune règle de jeu |
+| `GameContext` | Les **données** de la partie | Aucune logique |
+
+### 2.3 Choix n°1 : l'état DEMANDE, la machine FAIT
+
+`Update()` d'un état **renvoie** l'identifiant de l'état suivant
+(`GameStateId`) :
+- il renvoie son propre id (`GetId()`) → on reste ;
+- il renvoie un autre id → la machine change d'état.
+
+**Pourquoi ?** Un état ne doit jamais changer d'état lui-même : sinon,
+plusieurs endroits du code pourraient faire des transitions, et on
+perdrait le contrôle de l'ordre des `OnEnter` / `OnExit`. Ici, **une seule
+fonction** fait les transitions : `GameStateMachine::TransitionTo`.
+
+### 2.4 Choix n°2 : `TransitionTo` est blindée
+
+```
+TransitionTo(next) :
+  si next == état actuel      -> ne rien faire     (test GS08)
+  si déjà en train de changer -> ne rien faire     (réentrance)
+  OnExit(ancien)  puis  OnEnter(nouveau)           (test GS07)
+```
+
+- **Transition vers le même état** : ignorée, pour qu'un `OnEnter` ne soit
+  jamais rappelé par erreur (sinon : reset de la partie, son rejoué...).
+- **Réentrance** : si un jour un `OnEnter` demandait lui-même une
+  transition, on rentrerait dans `TransitionTo` alors qu'on y est déjà, et
+  l'ordre des appels serait cassé. Le drapeau `m_is_transitioning` l'empêche.
+- **`Start()`** n'appelle `OnEnter` qu'une fois, même appelée deux fois.
+
+### 2.5 Choix n°3 : un `GameContext` séparé des états
+
+Les états ne gardent presque aucune donnée : tout est dans `GameContext`
+(projectiles restants, cages, score, résultat, minuteries...), que la
+machine leur passe à chaque appel.
+
+**Pourquoi ?**
+- **Le résultat (victoire/défaite) est une donnée, pas un 4e état** :
+  c'est imposé par l'énoncé. `GameOverState` lit `context.result`.
+- **Remettre à zéro est trivial** : `StartState::OnEnter` fait
+  `context = GameContext{}`, et toutes les valeurs reviennent à celles
+  écrites dans `game_context.h`. Impossible d'oublier un champ.
+- **Testable sans fenêtre** : un test crée un contexte, le remplit à la main
+  (« 0 projectile, 1 cage... »), fait avancer la machine, et vérifie.
+
+### 2.6 Choix n°4 : les « drapeaux de demande »
+
+`PlayingState` ne connaît ni Cyclone ni les projectiles : quand le joueur
+tire, elle met `context.fire_requested = true`. Au même pas, le
+`GameController` voit le drapeau, crée le projectile, et remet le drapeau à
+`false`. Même principe pour `reset_requested` (reconstruire la scène).
+
+**Pourquoi ?** Les états restent de la **pure logique de jeu**, testables
+sans physique. Et le jour où le vrai projectile de la branche S1 arrive, on
+ne modifie que `GameController::LaunchProjectile`, pas les états.
+
+### 2.7 Les règles de `PlayingState`, dans l'ordre
+
+À chaque pas :
+1. **R** → retour au menu.
+2. **Espace** → s'il reste des projectiles : un de moins, `fire_requested`,
+   `projectile_in_flight`, et le son de tir.
+3. **Cage détruite** → victoire. Les événements arrivent dans un compteur
+   (`pending_cage_destructions`) ; un doublon pour une cage déjà comptée ne
+   rapporte rien (GS02).
+4. **Défaite** → seulement s'il n'y a plus de projectile en réserve ET plus
+   rien en vol. Deux minuteries :
+   - `rest_time` : depuis combien de temps **tout est calme sans
+     interruption** (repart à 0 dès que quelque chose bouge) → défaite à
+     1 s (GS03) ;
+   - `settling_time` : depuis combien de temps on attend, quoi qu'il
+     arrive → défaite à 5 s maximum (GS09).
+
+**Pourquoi la victoire avant la défaite ?** Si la cage tombe au moment où
+le dernier projectile s'arrête, le joueur a gagné : c'est plus juste.
+
+**Pourquoi la minuterie de 5 s ?** Avec une vraie physique, une boîte peut
+trembler indéfiniment (micro-vibrations). Sans limite, le jeu resterait
+bloqué en `Playing` pour toujours (« softlock »).
+
+### 2.8 Les appuis de touches et le pas fixe
+
+**« pressed » vs « down »** : `IsKeyDown` est vrai **tant que** la touche
+est enfoncée. Un « appui » (pressed) n'est vrai qu'à **la frame où elle
+vient d'être enfoncée**. On le calcule nous-mêmes :
+
+```
+appui = enfoncée_maintenant ET PAS enfoncée_à_la_frame_d'avant
+```
+
+D'où `m_was_down` dans le `GameController`. Résultat : maintenir Espace
+10 frames = 1 seul tir (GS05, AU01).
+
+**Le pas fixe** (énoncé : `dt = 1/60 s`) : on accumule le temps réel des
+frames, et on fait autant de pas de 1/60 s qu'il « rentre » dedans. À
+30 FPS → 2 pas par frame ; à 144 FPS → souvent 0. **La partie va à la même
+vitesse sur tous les PC**, et la physique sera la même partout (PR05).
+
+**Le piège évité** : à 144 FPS, une frame peut n'avoir **aucun** pas de jeu.
+Si on effaçait les appuis à chaque frame, un appui sur Entrée tombé sur
+cette frame serait perdu. Donc : les appuis s'**accumulent** jusqu'au
+prochain pas, et c'est `FixedTick` qui les **consomme** (les remet à
+`false`) — une seule fois, même s'il y a 2 pas dans la frame.
+
+**Limite de 0.25 s** : si une frame dure très longtemps (point d'arrêt dans
+le débogueur...), on ne rattrape pas des centaines de pas d'un coup.
+
+### 2.9 Le tableau de touches (demande du prof)
+
+Au lieu d'un `if (IsKeyPressed(KEY_...))` par touche, il y a **un tableau** :
+
+```cpp
+constexpr KeyBinding kKeyBindings[] = {
+    {KEY_ENTER, InputAction::kStart},
+    {KEY_R,     InputAction::kRestart},
+    {KEY_SPACE, InputAction::kFire},
+    {KEY_C,     InputAction::kNextCamera},
+    {KEY_K,     InputAction::kDebugDestroyCage},  // temporaire
+};
+```
+
+Une seule boucle le parcourt (`ReadActions`). **Changer une touche = changer
+une ligne.** Plus aucun `IsKeyPressed` dans le projet.
+
+---
+
+## 3. L'audio (M11)
+
+### 3.1 Trois classes, trois rôles
+
+| Classe | Rôle |
+|---|---|
+| `IAudioSink` | L'interface « là où partent les ordres de son » : `Play(SoundId)` |
+| `SoundBank` | La vraie : fabrique et joue les sons avec raylib |
+| `AudioFeedback` | Les **règles** : quel son, quand, combien de fois |
+
+**Pourquoi séparer ?** Les tests tournent **sans carte son** (énoncé :
+« audio commands, no audio device »). Grâce à l'interface `IAudioSink`, le
+jeu branche la vraie `SoundBank`, et les tests une `FakeAudioSink` qui
+**compte** les ordres (« 1 seul son de tir ? »). C'est la même idée que la
+`FakeCameraController` des tests de caméras : on teste la **décision**, pas
+le haut-parleur.
+
+### 3.2 Les règles « un seul son »
+
+| Règle | Où | Comment |
+|---|---|---|
+| 1 tir = 1 son (AU01) | `PlayingState::HandleFire` | appelé seulement sur un **appui** accepté |
+| Cage cassée : 1 son (AU02) | `AudioFeedback::OnCageBroken` | un booléen `m_cage_break_played`, remis à `false` à chaque nouvelle partie (`Reset`) |
+| Victoire/défaite : 1 son (AU03) | `GameOverState::OnEnter` | `OnEnter` n'est appelée qu'**une** fois par entrée dans l'état ; jamais dans `Update` |
+| Impact : pas de bruit au repos | `AudioFeedback::OnCollision` | seulement phase `Enter` **et** vitesse ≥ 2 m/s |
+
+### 3.3 Comment les états parlent à l'audio
+
+`PlayingState` et `GameOverState` reçoivent un **pointeur** vers
+`AudioFeedback` dans leur constructeur (il peut être `nullptr` : dans les
+tests de M10, pas de son). Ils ne le possèdent pas : il appartient au
+`GameController`.
+
+**Pourquoi un pointeur et pas une référence ?** Les conventions du cours
+interdisent de garder une référence reçue en paramètre.
+**Pourquoi pas dans `GameContext` ?** `StartState` remet le contexte à neuf
+(`context = GameContext{}`) : le pointeur serait effacé à chaque partie.
+
+### 3.4 Des sons fabriqués par calcul
+
+`SoundBank` ne lit pas de fichiers `.wav` : elle **calcule** chaque son au
+chargement (une onde qui glisse d'une fréquence à une autre, plus un peu de
+bruit, avec un volume qui baisse jusqu'à 0 pour éviter un « clic »).
+
+- Tir : aigu qui descend (« fiou ») ;
+- Impact : grave + bruit (« boum ») ;
+- Cage : beaucoup de bruit (fracas) ;
+- Victoire : note qui monte ; défaite : note qui descend.
+
+**Pourquoi ?** Rien à télécharger, pas de droits d'auteur, aucun fichier qui
+pourrait manquer chez le prof. Pour mettre de vrais sons plus tard : changer
+`Load()` pour utiliser `LoadSound("sounds/tir.wav")`.
+
+### 3.5 L'ordre d'ouverture / fermeture (énoncé M11)
+
+```
+InitWindow -> InitAudioDevice -> [GameController : Load ... Unload] -> CloseAudioDevice -> CloseWindow
+```
+
+Le `GameController` est créé dans un bloc `{ }` du main : il est détruit
+**avant** `CloseAudioDevice()`, donc ses sons sont libérés avant la
+fermeture de la carte son. `SoundBank::Load()` ne fait rien si la carte son
+n'est pas prête (cas des tests).
+
+### 3.6 Les événements de collision
+
+`collision_event.h` contient `CollisionEvent` et `ICollisionListener`,
+**écrits exactement comme dans le diagramme de l'énoncé** (phase
+Enter/Exit, les deux entités, la vitesse d'impact). C'est la partie
+physique (branche S1) qui les **publiera** ; `AudioFeedback` les **écoute**
+déjà. À la fusion, la physique n'aura qu'à s'en servir.
+
+---
+
+## 4. Les retours du prof (déjà appliqués)
+
+### 4.1 L'ObjectPool simplifié
+- **Plus de `Create(Args&&... _args)`** : `Create()` sans paramètre. On
+  occupe une case, puis on la remplit avec `*pool.Get(id) = valeur;`.
+- **Plus de `std::optional`** : remplacé par un `bool is_alive` par case.
+  L'énoncé voulait stocker des `std::unique_ptr<GameEntity>` (que
+  `optional` permettait de gérer) ; le prof les interdit, donc le pool
+  stockera des `GameEntity*` (une case vide = `nullptr`).
+- **Le principe ne change pas** : capacité fixe, adresses stables, et une
+  **génération** par case pour refuser les vieux identifiants (voir P01 à
+  P05).
+
+### 4.2 Les caméras
+- **`camera_utils` supprimé.**
+- **Un seul `GetCamera()`**, écrit dans `ICameraController` : chaque caméra
+  fournit seulement `GetPosition()` et `GetTarget()`. C'est le pattern
+  « Template Method » : la mère fait le travail commun, les filles donnent
+  les détails.
+- **Le tableau de caméras** : `CameraManager::AddCamera()` + la touche **C**
+  qui passe à la suivante (le modulo `%` fait reboucler à la première).
+- **`OrbitCamera::SetStartAngles()`** : l'orbitale retient sa vue de départ,
+  pour que `Reset()` (appelé à chaque nouvelle partie) la remette là, et
+  pas au ras du sol.
+
+---
+
+## 5. Ce qui est TEMPORAIRE (en attendant la branche S1)
+
+Tout est marqué `TEMPORAIRE` dans `game_controller.cpp` :
+
+| Temporaire | Remplacé par |
+|---|---|
+| Faux vol de 1.5 s après un tir (`LaunchProjectile`, `UpdateTemporaryProjectile`) | Le vrai projectile Cyclone (Launcher + Projectile de S1) |
+| `world_is_quiet` toujours vrai | « tous les corps ont une vitesse presque nulle » |
+| Touche **K** = « cage détruite » | L'événement envoyé par le `DamageSystem` (M8) |
+| Cage dessinée en fil de fer rouge | Le vrai `CageBlock` (M8) |
+
+---
+
+## 6. Les tests
+
+| Fichier | Tests |
+|---|---|
+| `game_state_machine_test.cpp` | GS07 (ordre exact des OnEnter/OnExit), GS08 (pas d'appel inutile) |
+| `start_state_test.cpp` | GS01 + bonus (remise à zéro) |
+| `playing_state_test.cpp` | GS02, GS03, GS05, GS09 + bonus (doublon dans le même pas) |
+| `game_over_state_test.cpp` | GS04 (partie états) + bonus (R en pleine partie) |
+| `game_controller_test.cpp` | Le constructeur démarre la machine, l'événement cage est mis en file |
+| `audio_test.cpp` | AU01, AU02, AU03 + 2 bonus (impacts, Reset) |
+
+**Restent à écrire après la fusion** : GS04 « partie objets » (anciens
+`EntityId` invalides) et GS06 (un seul abonné après 3 resets) — ils ont
+besoin de `SceneObjects` et du `DamageSystem`.
+
+---
+
+## 7. Questions probables à l'oral (et réponses)
+
+**« Pourquoi une machine à états plutôt que des if ? »**
+Chaque état a ses propres règles dans sa propre classe ; ajouter un état ne
+touche pas aux autres ; et on peut tester chaque état seul.
+
+**« Comment garantissez-vous qu'un OnEnter n'est appelé qu'une fois ? »**
+Une seule fonction fait les transitions (`TransitionTo`). Elle ignore les
+transitions vers l'état actuel et les transitions déclenchées pendant une
+autre (réentrance). Le test GS07 vérifie la liste exacte des appels.
+
+**« Pourquoi la victoire/défaite n'est-elle pas un état ? »**
+C'est l'énoncé, et c'est logique : l'écran de fin a le même comportement
+dans les deux cas (afficher, jouer un son, attendre R). Seule la donnée
+change, donc c'est une donnée (`GameResult`) dans le contexte.
+
+**« Comment évitez-vous de bloquer le jeu si une boîte vibre ? »**
+Deux minuteries : il faut 1 s de calme continu, OU 5 s maximum d'attente.
+
+**« Pourquoi un pas fixe ? »**
+Pour que la partie (et la physique) soit identique à 30, 60 ou 144 FPS.
+
+**« Comment testez-vous l'audio sans carte son ? »**
+Une interface `IAudioSink` : le jeu branche la vraie `SoundBank`, les tests
+une fausse qui compte les ordres.
+
+**« Pourquoi des pointeurs et pas des références dans les constructeurs ? »**
+Règle des conventions : on ne garde jamais une référence reçue en
+paramètre. Les objets pointés appartiennent au `GameController`, qui vit
+plus longtemps que tout le reste.
+
+**« Pourquoi pas de unique_ptr dans le pool ? »**
+Consigne du prof (les conventions interdisent les pointeurs intelligents).
+Le pool stocke des pointeurs bruts ; c'est `SceneObjects` qui fera
+`new`/`delete`, et le destructeur virtuel de `GameEntity` garantit que la
+bonne classe fille est détruite.
+
+---
+
+## 8. Fusion avec la branche S1 (points d'attention)
+
+1. **`input_snapshot.h`** : S1 a un tableau `keys[]` + `select_fire_pressed`
+   ; ici, `start_pressed` / `restart_pressed` / `fire_pressed`. Garder UN
+   seul nom pour le tir, et UN seul tableau de touches (celui de
+   l'`InputController` de S1 ou `kKeyBindings` ici).
+2. **Caméras** : S1 a encore l'ancien `camera_utils` et l'ancien
+   `GetCamera` dans chaque caméra → garder la version de cette branche.
+3. **`main.cpp`** : S1 a tout son code dans le main (lanceur, trajectoire)
+   → le déplacer dans `GameController` (dans `FixedTick` pour la visée,
+   `DrawScene` pour la trajectoire).
+4. **`GameENtity.h/.cpp` à la racine du repo** (S1) : à déplacer dans
+   `SiegeLab_Library/` et à renommer selon les conventions.
+5. Relancer `build-VisualStudio2026.bat` puis vérifier que **tous** les
+   tests passent.

@@ -8,17 +8,21 @@
 namespace siege_lab
 {
 
+class AudioFeedback;  // déclaration anticipée : un pointeur suffit ici
+
 // État « partie en cours » (énoncé M10, tests GS02, GS03, GS05, GS09).
-// C'est le plus gros état. À chaque pas, dans cet ordre :
-//   1. R          -> retour à Start ;
-//   2. Espace     -> un tir, s'il reste des projectiles ;
+// À chaque pas, dans cet ordre :
+//   1. R           -> retour à Start ;
+//   2. Espace      -> un tir, s'il reste des projectiles ;
 //   3. cage cassée -> victoire ;
 //   4. plus de projectiles + tout est calme (ou trop long) -> défaite.
-// Pour garder des fonctions de moins de 25 lignes, chaque point a sa
-// petite fonction privée, et Update() les appelle dans l'ordre.
+// Chaque point a sa petite fonction privée (règle des 25 lignes).
 class PlayingState : public IGameState
 {
  public:
+  // _audio peut être nullptr (dans les tests M10 : pas de son).
+  explicit PlayingState(AudioFeedback* _audio = nullptr);
+
   GameStateId GetId() const override;
   void OnEnter(GameContext& _context) override;
   void OnExit(GameContext& _context) override;
@@ -32,6 +36,8 @@ class PlayingState : public IGameState
   bool HandleCageDestroyed(GameContext& _context) const;
   // 4. Avance les minuteries de défaite. true si la partie est perdue.
   bool HandleLoseCheck(GameContext& _context, float _dt) const;
+
+  AudioFeedback* m_audio;  // ne le possède pas : appartient au Controller
 };
 
 }  // namespace siege_lab

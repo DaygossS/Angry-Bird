@@ -1,40 +1,48 @@
 #ifndef SIEGE_LAB_AUDIO_FEEDBACK_H_
 #define SIEGE_LAB_AUDIO_FEEDBACK_H_
 
+#include "collision_event.h"
+#include "game_context.h"
+#include "sound_bank.h"
+
+namespace siege_lab
+{
+
+// En dessous de cette vitesse de choc, pas de son d'impact : on n'entend
+// que les vrais coups, pas les petits frottements.
+inline constexpr float kImpactSoundMinSpeed = 2.0f;  // m/s
+
 // =========================================================================
-// INDICES — AudioFeedback (énoncé M11, tests AU01 à AU03)
+// AudioFeedback — décide QUAND jouer quel son (énoncé M11, AU01 à AU03)
 // =========================================================================
-//
-// RÔLE : décider QUAND jouer un son. Elle ne joue rien elle-même : elle
-// envoie des ordres à un IAudioSink (sound_bank.h). Comme ça, dans les
-// tests, on lui donne une FakeAudioSink qui compte les ordres.
-//
-// CE QU'IL FAUT DÉCLARER :
-//   - Hérite de ICollisionListener (l'interface de la partie physique de
-//     ton binôme : PhysicsWorld / CollisionEventDispatcher, énoncé 02).
-//   - Constructeur : AudioFeedback(IAudioSink* _sink)  (un pointeur, pas
-//     une référence : conventions du cours).
-//   - OnCollision(const CollisionEvent& _event) override :
-//       son d'impact SEULEMENT si _event.phase == Enter ET que
-//       _event.impactSpeed dépasse un seuil (constante, ex. 2 m/s).
-//       Les objets posés au repos ne génèrent pas de Enter -> silence.
-//   - OnShot()        : son de tir (AU01 : 1 tir = 1 son, même si Espace
-//                       reste enfoncé 10 frames -> appelle-la quand
-//                       fire_requested est traité dans FixedTick, pas à
-//                       chaque frame où la touche est enfoncée).
-//   - OnCageBroken()  : son de cage cassée, UNE seule fois (AU02).
-//                       Un membre bool m_cage_break_played suffit ;
-//                       pense à le remettre à false au Restart() !
-//   - OnGameOver(GameResult _result) : kWin ou kLose.
-//
-// QUI APPELLE OnGameOver ? GameOverState::OnEnter() (AU03), et nulle part
-// ailleurs : OnEnter n'est appelée qu'une fois par entrée dans l'état,
-// donc le son ne se répète pas pendant les 120 Update() suivants.
-// Problème : GameOverState ne connaît pas AudioFeedback... Deux pistes :
-//   a) ajouter un pointeur AudioFeedback* dans GameContext ;
-//   b) mettre un drapeau « game_over_sound_requested » dans GameContext,
-//      que GameController lit dans FixedTick (comme fire_requested).
-//   La (b) ressemble à ce que tu as déjà fait : plus simple.
-// =========================================================================
+// Elle ne joue rien elle-même : elle envoie des ordres à un IAudioSink.
+// - dans le jeu : la SoundBank (vrais sons) ;
+// - dans les tests : une fausse qui compte les ordres.
+// Toutes les règles « un seul son » sont ICI, au même endroit.
+class AudioFeedback : public ICollisionListener
+{
+ public:
+  explicit AudioFeedback(IAudioSink* _sink);
+
+  // Choc entre deux objets : son d'impact seulement pour un vrai choc
+  // (phase Enter ET vitesse suffisante).
+  void OnCollision(const CollisionEvent& _event) override;
+  // Un tir accepté (appelée par PlayingState : 1 tir = 1 son, AU01).
+  void OnShot();
+  // La cage casse : le son ne se joue qu'UNE fois par partie (AU02).
+  void OnCageBroken();
+  // Fin de partie (appelée par GameOverState::OnEnter, AU03).
+  void OnGameOver(GameResult _result);
+  // Nouvelle partie : la cage pourra de nouveau faire son bruit.
+  void Reset();
+
+ private:
+  void Play(SoundId _id);
+
+  IAudioSink* m_sink;  // ne la possède pas
+  bool m_cage_break_played = false;
+};
+
+}  // namespace siege_lab
 
 #endif  // SIEGE_LAB_AUDIO_FEEDBACK_H_

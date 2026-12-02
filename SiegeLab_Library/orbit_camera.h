@@ -18,6 +18,8 @@ class OrbitCamera : public ICameraController
   void Reset() override;
 
   void SetAngles(float _yaw_degrees, float _pitch_degrees);
+  // Comme SetAngles, mais retient aussi ces angles pour Reset().
+  void SetStartAngles(float _yaw_degrees, float _pitch_degrees);
   void SetDistance(float _distance);
   void SetPitchLimits(float _min_degrees, float _max_degrees);
   void SetDistanceLimits(float _min_distance, float _max_distance);
@@ -32,6 +34,8 @@ class OrbitCamera : public ICameraController
  private:
   Vector3 m_target;
   float m_initial_distance;
+  float m_initial_yaw = 0.0f;
+  float m_initial_pitch = 0.0f;
   float m_distance;
   float m_yaw = 0.0f;
   float m_pitch = 0.0f;

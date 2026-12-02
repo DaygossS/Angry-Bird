@@ -1,43 +1,72 @@
 #ifndef SIEGE_LAB_SOUND_BANK_H_
 #define SIEGE_LAB_SOUND_BANK_H_
 
+#include <array>
+
+#include "raylib.h"
+
+namespace siege_lab
+{
+
+// Les sons du jeu (énoncé M11 : tir, impact, cage cassée, victoire,
+// défaite). kCount en dernier = le nombre de sons.
+enum class SoundId
+{
+  kShot,
+  kImpact,
+  kCageBreak,
+  kWin,
+  kLose,
+  kCount
+};
+inline constexpr int kSoundCount = static_cast<int>(SoundId::kCount);
+
 // =========================================================================
-// INDICES — SoundBank + IAudioSink (énoncé M11, tests AU01 à AU03)
+// IAudioSink — « là où partent les ordres de son »
 // =========================================================================
-//
-// LE PROBLÈME : les tests GoogleTest tournent SANS carte son (énoncé :
-// « audio commands, no audio device »). On ne peut donc pas tester
-// directement PlaySound() de raylib.
-//
-// LA SOLUTION (même idée que FakeCameraController) : une INTERFACE.
-//
-// 1. Une enum class SoundId : kShot, kImpact, kCageBreak, kWin, kLose,
-//    puis kCount en dernier (comme InputAction dans game_controller.h).
-//
-// 2. Une interface IAudioSink (« là où vont les sons ») :
-//      virtual ~IAudioSink() = default;
-//      virtual void Play(SoundId _id) = 0;
-//
-// 3. SoundBank : public IAudioSink — la VRAIE, utilisée dans le jeu :
-//      - Load() : charge les fichiers avec LoadSound("shot.wav")...
-//        (dossier resources/, déjà trouvé par SearchAndSetResourceDir) ;
-//      - Play(id) override : PlaySound(m_sounds[index de id]) ;
-//      - Unload() : UnloadSound sur chaque son ;
-//      - membre : std::array<Sound, nombre de sons> m_sounds{};
-//
-// 4. Dans les tests : une FakeAudioSink : public IAudioSink qui ne joue
-//    rien, mais COMPTE les Play() reçus par SoundId. Le test vérifie
-//    alors « 1 seul kShot », « 1 seul kCageBreak »...
-//
-// ⚠️ ORDRE OBLIGATOIRE (énoncé M11, étape 3) :
-//    InitAudioDevice()  -> AVANT tout LoadSound()
-//    UnloadSound()      -> AVANT CloseAudioDevice()
-//    Dans le main : InitAudioDevice() juste après InitWindow(), et
-//    CloseAudioDevice() juste avant CloseWindow(). Le GameController
-//    (qui possède la SoundBank) est créé et détruit entre les deux.
-//
-// 💡 Où trouver des sons gratuits et courts ? Cherche « sfxr » ou
-// « jsfxr » : un site qui génère des petits bruitages de jeu en .wav.
+// Les tests tournent SANS carte son (énoncé : « audio commands, no audio
+// device »). Grâce à cette interface, le jeu branche la vraie SoundBank,
+// et les tests une fausse qui se contente de COMPTER les ordres reçus.
+// Même idée que FakeCameraController dans les tests des caméras.
+class IAudioSink
+{
+ public:
+  virtual ~IAudioSink() = default;
+  virtual void Play(SoundId _id) = 0;
+};
+
 // =========================================================================
+// SoundBank — les vrais sons, joués avec raylib
+// =========================================================================
+// Les sons sont FABRIQUÉS par calcul au chargement (une onde qui glisse
+// d'une fréquence à une autre + un peu de bruit), au lieu d'être lus
+// depuis des fichiers .wav : rien à télécharger, pas de droits d'auteur,
+// et aucun fichier qui pourrait manquer. Pour mettre de « vrais » sons
+// plus tard, il suffira de remplacer le contenu de Load() par des
+// LoadSound("sounds/shot.wav")...
+//
+// ⚠️ ORDRE OBLIGATOIRE (énoncé M11) :
+//   InitAudioDevice()  -> AVANT Load()
+//   Unload()           -> AVANT CloseAudioDevice()
+class SoundBank : public IAudioSink
+{
+ public:
+  SoundBank() = default;
+  ~SoundBank() override;
+  SoundBank(const SoundBank&) = delete;
+  SoundBank& operator=(const SoundBank&) = delete;
+
+  void Load();
+  void Unload();
+  // Ne fait rien si les sons ne sont pas chargés (pas de carte son).
+  void Play(SoundId _id) override;
+  bool IsLoaded() const;
+
+ private:
+  std::array<Sound, kSoundCount> m_sounds{};
+  bool m_is_loaded = false;
+};
+
+}  // namespace siege_lab
 
 #endif  // SIEGE_LAB_SOUND_BANK_H_
