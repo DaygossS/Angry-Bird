@@ -3,18 +3,12 @@
 
 #include "raylib.h"
 
-namespace siege_lab
-{
+namespace siege_lab {
 
-	enum class E_Keys
-	{
+	enum class E_Keys {
 		A = 0,
 		Count
 	};
-// « Photo » des entrées du joueur pour UNE frame.
-// L'InputController (branche S1) la remplit avec raylib (IsKeyDown,
-// GetMouseDelta...). Les caméras ne lisent QUE cette struct : on peut donc
-// les tester sans fenêtre, en remplissant la struct à la main.
 
 struct InputSnapshot
 {
@@ -39,6 +33,6 @@ struct InputSnapshot
   bool select_fire_pressed = false;
 };
 
-}  // namespace siege_lab
+}
 
-#endif  // SIEGE_LAB_INPUT_SNAPSHOT_H_
+#endif
