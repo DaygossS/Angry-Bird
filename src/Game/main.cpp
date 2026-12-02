@@ -4,7 +4,7 @@
 #include "resource_dir.h"
 
 // Le main ne fait plus que préparer raylib (fenêtre + carte son) et
-// laisser la main au GameController, qui fait tourner tout le jeu.
+// laisser la main au GameController, qui fait tourner tout le jeu..
 int main()
 {
   SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI | FLAG_MSAA_4X_HINT);
