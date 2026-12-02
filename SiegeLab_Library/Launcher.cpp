@@ -33,3 +33,41 @@ ShotSettings Launcher::shotSettings() const {
 	
 	return settings;
 }
+
+void Launcher::aim(const siege_lab::InputSnapshot& input, float dt) {
+
+	float newYaw = yaw;
+	float newPitch = pitch;
+	float newSpeed = speed;
+
+	if (input.keys[(int)siege_lab::E_Keys::D]) {
+		newYaw += yawRate * dt;
+	}
+	if (input.keys[(int)siege_lab::E_Keys::A]) {
+		newYaw -= yawRate * dt;
+	}
+
+	if (input.keys[(int)siege_lab::E_Keys::W]) {
+		newPitch += pitchRate * dt;
+	}
+	if (input.keys[(int)siege_lab::E_Keys::S]) {
+		newPitch -= pitchRate * dt;
+	}
+
+	if (input.keys[(int)siege_lab::E_Keys::E]) {
+		newSpeed += speedRate * dt;
+	}
+	if (input.keys[(int)siege_lab::E_Keys::Q]) {
+		newSpeed -= speedRate * dt;
+	}
+
+	setAim(newYaw, newPitch);
+	setSpeed(newSpeed);
+
+	if (input.keys[(int)siege_lab::E_Keys::One]) {
+		setProjectileKind(ProjectileKind::Standard);
+	}
+	if (input.keys[(int)siege_lab::E_Keys::Two]) {
+		setProjectileKind(ProjectileKind::Heavy);
+	}
+}

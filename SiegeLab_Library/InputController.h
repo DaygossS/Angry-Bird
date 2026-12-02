@@ -14,11 +14,21 @@ public:
 	void UpdateGestures();
 	void DrawGestureMessage() const;
 
+	void Aim(const siege_lab::InputSnapshot& input, float dt);
+
 	siege_lab::InputSnapshot capture() const;
 
 private:
 	int raylibKeys[(int)siege_lab::E_Keys::Count] = {
-		KEY_A
+		KEY_A,
+		KEY_D,
+		KEY_W,
+		KEY_S,
+		KEY_Q,
+		KEY_E,
+		KEY_ONE,
+		KEY_TWO,
+		KEY_SPACE
 	};
 
 	Ray ray = { 0 };
@@ -29,4 +39,8 @@ private:
 
 	double pressTime = 0.0;
 	bool wasDragged = false;
+
+	float yawRate = 20.0f;
+	float pitchRate = 17.0f;
+	float speedRate = 5.0f;
 };

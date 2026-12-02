@@ -19,8 +19,6 @@ int main() {
     Launcher launcherObject;
     TrajectoryPredictor predictor;
 
-    const std::vector<cyclone::Vector3> points = predictor.Predict(launcherObject.shotSettings());
-
     Camera3D camera = {};
     camera.position = { 0.0f, 8.0f, 18.0f };
     camera.target = { 0.0f, 1.0f, 0.0f };
@@ -31,6 +29,11 @@ int main() {
     InputController inputController;
 
     while (!WindowShouldClose()) {
+
+
+        const siege_lab::InputSnapshot input = inputController.capture();
+        launcherObject.aim(input, GetFrameTime());
+        const std::vector<cyclone::Vector3> points = predictor.Predict(launcherObject.shotSettings());
 
         inputController.Selecting(camera, spherePosition, sphereRadius);
         inputController.UpdateGestures();
@@ -69,35 +72,35 @@ int main() {
             DrawText("ANGRY BIRD SELECTED", (GetScreenWidth() - MeasureText("ANGRY BIRD SELECTED", 30)) / 2, 60, 30, GREEN);
         }
 
-		if (IsKeyDown(KEY_A)) {
+        if (IsKeyDown(KEY_A)) {
 
-			DrawText("Z-", 20, 110, 20, DARKGRAY);
-		}
-		else if (IsKeyDown(KEY_D)) {
-			DrawText("Z+", 20, 110, 20, DARKGRAY);
-		}
-		if (IsKeyDown(KEY_W)) {
-			DrawText("Y-", 20, 110, 20, DARKGRAY);
-		}
-		else if (IsKeyDown(KEY_S)) {
-			DrawText("Y+", 20, 110, 20, DARKGRAY);
-		}
-		if (IsKeyDown(KEY_Q)) {
-			DrawText("Speed-", 20, 110, 20, DARKGRAY);
-		}
+            DrawText("Z-", 20, 110, 20, DARKGRAY);
+        }
+        else if (IsKeyDown(KEY_D)) {
+            DrawText("Z+", 20, 110, 20, DARKGRAY);
+        }
+        if (IsKeyDown(KEY_W)) {
+            DrawText("Y-", 20, 110, 20, DARKGRAY);
+        }
+        else if (IsKeyDown(KEY_S)) {
+            DrawText("Y+", 20, 110, 20, DARKGRAY);
+        }
+        if (IsKeyDown(KEY_Q)) {
+            DrawText("Speed-", 20, 110, 20, DARKGRAY);
+        }
         else if (IsKeyDown(KEY_E)) {
             DrawText("Speed+", 20, 110, 20, DARKGRAY);
         }
 
-		if (IsKeyPressed(KEY_ONE)) {
-			DrawText("Standard Projectile", 20, 140, 20, DARKGRAY);
-		}
-		else if (IsKeyPressed(KEY_TWO)) {
-			DrawText("Heavy Projectile", 20, 140, 20, DARKGRAY);
-		}
-		else if (IsKeyPressed(KEY_SPACE)) {
-			DrawText("FIRE !!!!", 20, 140, 20, DARKGRAY);
-		}
+        if (input.keys[(int)siege_lab::E_Keys::One]) {
+            DrawText("Standard Projectile", 20, 140, 20, DARKGRAY);
+        }
+        else if (input.keys[(int)siege_lab::E_Keys::Two]) {
+            DrawText("Heavy Projectile", 20, 140, 20, DARKGRAY);
+        }
+        else if (input.keys[(int)siege_lab::E_Keys::Space]) {
+            DrawText("Fire !!!", 20, 140, 20, DARKGRAY);
+        }
 
         inputController.DrawGestureMessage();
         DrawFPS(20, 50);
