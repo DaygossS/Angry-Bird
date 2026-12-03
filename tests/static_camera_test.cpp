@@ -1,5 +1,3 @@
-// Test bonus (pas dans l'énoncé) : la caméra fixe ne bouge jamais.
-
 #include <gtest/gtest.h>
 
 #include "raylib.h"
@@ -12,7 +10,6 @@ namespace siege_lab
 {
 namespace
 {
-
 using test::ExpectVector3Near;
 using test::kPositionTolerance;
 

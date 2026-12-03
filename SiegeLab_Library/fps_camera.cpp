@@ -3,10 +3,8 @@
 
 #include "raymath.h"
 
-
 namespace siege_lab
 {
-
 FpsCamera::FpsCamera(float _back_distance, float _height)
   : m_back_distance(_back_distance), m_height(_height)
 {
@@ -14,7 +12,6 @@ FpsCamera::FpsCamera(float _back_distance, float _height)
 
 void FpsCamera::Update(const InputSnapshot& _input, float _dt)
 {
-
 }
 
 void FpsCamera::Reset()

@@ -3,12 +3,8 @@
 
 namespace siege_lab
 {
-
 constexpr int kInvalidSlot = -1;
 
-// Poignée (handle) vers un objet rangé dans un ObjectPool.
-// La génération change à chaque réutilisation d'une case : un vieux
-// handle ne pointe donc jamais vers le nouvel objet de la même case.
 struct EntityId
 {
   int slot = kInvalidSlot;

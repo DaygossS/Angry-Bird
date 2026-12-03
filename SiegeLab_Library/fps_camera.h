@@ -8,7 +8,6 @@
 
 namespace siege_lab
 {
-
 class FpsCamera : public ICameraController
 {
  public:
@@ -27,7 +26,6 @@ class FpsCamera : public ICameraController
   Vector3 m_follow_position = {0.0f, 0.0f, 0.0f};
   Vector3 m_direction = {1.0f, 0.0f, 0.0f};  
 };
-
 } 
 
 #endif  // SIEGE_LAB_FPS_CAMERA_H_

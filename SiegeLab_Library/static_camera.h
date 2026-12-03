@@ -8,7 +8,6 @@
 
 namespace siege_lab
 {
-
 enum class StaticProjection
 {
   kPerspective,

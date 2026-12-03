@@ -1,7 +1,3 @@
-// Tests P01 à P05 de l'énoncé (GP-T1 — Generic pool).
-// Chaque test suit le schéma de l'énoncé :
-//   Prepare (préparer) -> Run (agir) -> Check (vérifier).
-
 #include <gtest/gtest.h>
 
 #include "entity_id.h"
@@ -11,9 +7,6 @@ namespace siege_lab
 {
 namespace
 {
-
-// Create() n'a plus de paramètre : on occupe une case, puis on la remplit
-// à travers Get(). Cette petite fonction évite de le répéter partout.
 template <int kCapacity>
 EntityId CreateWith(ObjectPool<int, kCapacity>& _pool, int _value)
 {

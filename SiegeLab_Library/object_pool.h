@@ -8,16 +8,6 @@
 
 namespace siege_lab
 {
-
-// « Parking » à capacité fixe (énoncé : generic pool, tests P01 à P05).
-// - Chaque case (Slot) garde une valeur, un drapeau « occupée » et une
-//   génération.
-// - Une valeur ne bouge jamais en mémoire : son adresse reste stable.
-// - Détruire une valeur incrémente la génération de sa case : un vieil
-//   EntityId est alors refusé par Get() au lieu de rendre le nouvel objet.
-// - Pour les entités du jeu (pas de unique_ptr, consigne du prof) :
-//   ObjectPool<GameEntity*, N>, la case contient un pointeur.
-// T doit pouvoir être construit sans paramètre et copié (int, pointeur...).
 template <typename T, int kCapacity>
 class ObjectPool
 {
@@ -25,13 +15,9 @@ class ObjectPool
 
  public:
   ObjectPool() = default;
-  // Copier le pool copierait toutes les cases : interdit.
   ObjectPool(const ObjectPool&) = delete;
   ObjectPool& operator=(const ObjectPool&) = delete;
 
-  // Occupe la 1re case libre avec une valeur par défaut (0, nullptr...).
-  // On la remplit ensuite avec Get() : *pool.Get(id) = 42;
-  // Renvoie un EntityId invalide si le pool est plein.
   EntityId Create()
   {
     for (int slot = 0; slot < kCapacity; ++slot)
@@ -48,7 +34,6 @@ class ObjectPool
     return EntityId{};
   }
 
-  // nullptr si l'id est invalide, détruit ou périmé.
   T* Get(EntityId _id)
   {
     return IsLive(_id) ? &m_slots[ToIndex(_id.slot)].value : nullptr;
@@ -59,9 +44,6 @@ class ObjectPool
     return IsLive(_id) ? &m_slots[ToIndex(_id.slot)].value : nullptr;
   }
 
-  // Libère la case. false si l'id ne correspond à aucun objet vivant.
-  // ⚠️ Avec ObjectPool<GameEntity*, N>, fais « delete » sur le pointeur
-  // AVANT Destroy(), sinon l'objet est perdu en mémoire (fuite).
   bool Destroy(EntityId _id)
   {
     if (!IsLive(_id))
@@ -73,7 +55,6 @@ class ObjectPool
     return true;
   }
 
-  // Libère toutes les cases : tous les anciens id deviennent périmés.
   void Clear()
   {
     for (Slot& current : m_slots)
@@ -86,7 +67,6 @@ class ObjectPool
     m_live_count = 0;
   }
 
-  // Appelle _function(valeur) sur chaque case occupée.
   template <typename Function>
   void ForEach(Function _function)
   {
@@ -115,6 +95,8 @@ class ObjectPool
     return static_cast<std::size_t>(_slot);
   }
 
+  // La génération change : un vieil EntityId sera refusé
+
   static void FreeSlot(Slot& _slot)
   {
     _slot.value = T{};
@@ -122,7 +104,6 @@ class ObjectPool
     ++_slot.generation;
   }
 
-  // Vrai si la case existe, est occupée ET a la même génération que l'id.
   bool IsLive(EntityId _id) const
   {
     if (_id.slot < 0 || _id.slot >= kCapacity)

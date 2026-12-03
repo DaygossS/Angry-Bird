@@ -6,9 +6,6 @@
 
 namespace siege_lab
 {
-
-// Les 3 états de l'énoncé M10. L'ordre compte : la machine range les
-// états dans un tableau à ces index (0, 1, 2).
 enum class GameStateId
 {
   kStart,
@@ -17,32 +14,16 @@ enum class GameStateId
 };
 inline constexpr int kGameStateCount = 3;
 
-// =========================================================================
-// IGameState — l'interface commune aux 3 états (pattern « State »)
-// =========================================================================
-// Même idée que ICameraController : la machine ne connaît que cette
-// interface, et c'est le polymorphisme qui appelle le bon état.
-//
-// Cycle de vie d'un état :
-//   OnEnter()  -> appelé UNE fois quand on ENTRE dans l'état
-//   Update()   -> appelé à CHAQUE pas tant qu'on est dans l'état
-//   OnExit()   -> appelé UNE fois quand on SORT de l'état
-// =========================================================================
 class IGameState
 {
  public:
   virtual ~IGameState() = default;
 
-  // Quel état je suis (pour que la machine sache où me ranger).
   virtual GameStateId GetId() const = 0;
 
   virtual void OnEnter(GameContext& _context) = 0;
   virtual void OnExit(GameContext& _context) = 0;
 
-  // Fait le travail de l'état pour ce pas, puis DIT où aller ensuite :
-  //   - renvoie GetId()      -> on reste dans cet état ;
-  //   - renvoie un autre id  -> la machine change d'état.
-  // L'état ne change JAMAIS d'état lui-même : il demande, la machine fait.
   virtual GameStateId Update(GameContext& _context,
                              const InputSnapshot& _input, float _dt) = 0;
 };

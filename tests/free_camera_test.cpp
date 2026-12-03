@@ -10,7 +10,6 @@ namespace siege_lab
 {
 namespace
 {
-
 using test::ExpectVector3Near;
 using test::kPositionTolerance;
 

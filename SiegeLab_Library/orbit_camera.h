@@ -8,7 +8,6 @@
 
 namespace siege_lab
 {
-
 class OrbitCamera : public ICameraController
 {
  public:
@@ -18,7 +17,6 @@ class OrbitCamera : public ICameraController
   void Reset() override;
 
   void SetAngles(float _yaw_degrees, float _pitch_degrees);
-  // Comme SetAngles, mais retient aussi ces angles pour Reset().
   void SetStartAngles(float _yaw_degrees, float _pitch_degrees);
   void SetDistance(float _distance);
   void SetPitchLimits(float _min_degrees, float _max_degrees);
@@ -39,10 +37,10 @@ class OrbitCamera : public ICameraController
   float m_distance;
   float m_yaw = 0.0f;
   float m_pitch = 0.0f;
-  float m_speed_degrees;              // vitesse au clavier, en °/s
-  float m_mouse_sensitivity = -0.25f;  // degrés par pixel de souris
-  float m_max_mouse_speed = 360.0f;   // °/s maximum à la souris
-  float m_zoom_step = 1.0f;           // mètres par cran de molette
+  float m_speed_degrees;
+  float m_mouse_sensitivity = -0.25f;
+  float m_max_mouse_speed = 360.0f;
+  float m_zoom_step = 1.0f;
   float m_min_pitch = -80.0f;
   float m_max_pitch = 80.0f;
   float m_min_distance = 2.0f;

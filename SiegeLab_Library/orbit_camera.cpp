@@ -3,10 +3,8 @@
 
 #include "raymath.h"
 
-
 namespace siege_lab
 {
-
 OrbitCamera::OrbitCamera(Vector3 _target, float _distance,
   float _speed_degrees)
   : m_target(_target),
@@ -42,7 +40,6 @@ void OrbitCamera::Reset()
 
 void OrbitCamera::SetStartAngles(float _yaw_degrees, float _pitch_degrees)
 {
-  // On retient les angles de départ (pour Reset) et on les applique.
   m_initial_yaw = _yaw_degrees;
   m_initial_pitch = _pitch_degrees;
   SetAngles(_yaw_degrees, _pitch_degrees);
@@ -99,6 +96,7 @@ Vector3 OrbitCamera::GetTarget() const
 
 Vector3 OrbitCamera::GetPosition() const
 {
+  // Coordonnées sphériques autour de la cible
   const float yaw_radians = m_yaw * DEG2RAD;
   const float pitch_radians = m_pitch * DEG2RAD;
   const float height = m_distance * sinf(pitch_radians);

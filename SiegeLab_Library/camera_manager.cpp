@@ -3,7 +3,6 @@
 
 namespace siege_lab
 {
-
 bool CameraManager::AddCamera(ICameraController* _controller)
 {
   if (m_camera_count >= kMaxCameras)
@@ -26,8 +25,7 @@ void CameraManager::NextCamera()
   {
     return;
   }
-  // Le modulo (%) fait « reboucler » : avec 5 caméras, l'index 4 + 1 = 5
-  // devient 5 % 5 = 0, donc on revient à la première.
+  // Le modulo fait reboucler sur la première caméra
   m_active_index = (m_active_index + 1) % m_camera_count;
   m_active = m_cameras[static_cast<std::size_t>(m_active_index)];
 }

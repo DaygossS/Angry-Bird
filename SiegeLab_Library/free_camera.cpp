@@ -3,10 +3,8 @@
 
 #include "raymath.h"
 
-
 namespace siege_lab
 {
-
 namespace
 {
 constexpr Vector3 kWorldUp = {0.0f, 1.0f, 0.0f};
@@ -74,7 +72,6 @@ void FreeCamera::UpdateSpeed(bool _is_moving, float _dt)
 
 Vector3 FreeCamera::GetTarget() const
 {
-  // La caméra regarde un point situé 1 m devant elle.
   return Vector3Add(m_position, GetForward());
 }
 
