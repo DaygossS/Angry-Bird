@@ -3,15 +3,25 @@
 
 #include "raylib.h"
 
-namespace siege_lab
-{
+namespace siege_lab {
 
-// « Photo » des entrées du joueur pour UNE frame.
-// L'InputController (branche S1) la remplit avec raylib (IsKeyDown,
-// GetMouseDelta...). Les caméras ne lisent QUE cette struct : on peut donc
-// les tester sans fenêtre, en remplissant la struct à la main.
-struct InputSnapshot
-{
+	enum class E_Keys {
+		A = 0,
+		D,
+		W,
+		S,
+		Q,
+		E,
+		One,
+		Two,
+		Space,
+		Count
+	};
+	
+struct InputSnapshot {
+
+bool keys[(int)E_Keys::Count] = {};
+
   bool orbit_drag_held = false;          // clic droit maintenu
   Vector2 mouse_delta = {0.0f, 0.0f};    // déplacement souris en pixels
   float wheel_move = 0.0f;               // crans de molette (+ = avant)
@@ -20,18 +30,13 @@ struct InputSnapshot
   float move_forward = 0.0f;             // caméra libre : -1 à +1
   float move_right = 0.0f;               // caméra libre : -1 à +1
   float move_up = 0.0f;                  // caméra libre : -1 à +1
-  bool next_camera_pressed = false;      // changer de caméra
 
-  // Touches de partie (énoncé, tableau « Controls »). « pressed » = vrai
-  // UNIQUEMENT à la frame où la touche vient d'être enfoncée (un « front »),
-  // pas tant qu'elle reste enfoncée : un appui = un tir (tests PR01, GS05).
-  bool start_pressed = false;            // Entrée : démarrer la partie
-  bool restart_pressed = false;          // R : recommencer / menu
-  bool fire_pressed = false;             // Espace : tirer
-  // ⚠️ Fusion avec S1 : ton binôme a « select_fire_pressed » pour le tir.
-  // Gardez UN seul des deux noms.
+  bool next_camera_pressed = false;      // changer de caméra
+  bool select_standard_pressed = false;
+  bool select_heavy_pressed = false;
+  bool select_fire_pressed = false;
 };
 
-}  // namespace siege_lab
+}
 
-#endif  // SIEGE_LAB_INPUT_SNAPSHOT_H_
+#endif
