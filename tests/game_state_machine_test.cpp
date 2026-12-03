@@ -1,7 +1,3 @@
-// Tests de la machine à états seule (énoncé GS07, GS08).
-// On utilise de FAUX états « espions » qui notent chaque appel dans un
-// journal : on vérifie ainsi l'ORDRE et le NOMBRE des OnEnter/OnExit.
-
 #include <gtest/gtest.h>
 
 #include <string>
@@ -16,7 +12,6 @@ namespace siege_lab
 {
 namespace
 {
-
 class SpyState : public IGameState
 {
  public:
@@ -37,7 +32,6 @@ class SpyState : public IGameState
     m_log->push_back(m_name + ".exit");
     ++m_exit_count;
   }
-  // L'espion renvoie l'état que le test lui a demandé avec SetNext().
   GameStateId Update(GameContext&, const InputSnapshot&, float) override
   {
     return m_next;
@@ -72,7 +66,6 @@ TEST(GameState, EnterExitCalledExactlyOnceInOrder)
   GameContext context;
 
   // Run : démarrage (2 fois : le 2e ne doit rien faire), Entrée, victoire,
-  // puis R
   machine.Start(context);
   machine.Start(context);
   start.SetNext(GameStateId::kPlaying);

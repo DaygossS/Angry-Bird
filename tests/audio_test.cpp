@@ -1,7 +1,3 @@
-// Tests audio de l'énoncé (GP-T11 : AU01 à AU03) + 2 tests bonus.
-// Aucun vrai son : la SoundBank est remplacée par une FakeAudioSink qui
-// COMPTE les ordres reçus. L'écoute réelle se vérifie à la main en jeu.
-
 #include <gtest/gtest.h>
 
 #include <array>
@@ -21,13 +17,11 @@ namespace siege_lab
 {
 namespace
 {
-
 using test::kFixedDt;
 using test::NoInput;
 using test::PressEnter;
 using test::PressSpace;
 
-// Fausse carte son : ne joue rien, compte les ordres par SoundId.
 class FakeAudioSink : public IAudioSink
 {
  public:
@@ -44,7 +38,6 @@ class FakeAudioSink : public IAudioSink
   std::array<int, kSoundCount> m_counts{};
 };
 
-// Une partie complète, mais dont les états sont branchés sur l'audio.
 struct AudioGameFixture
 {
   FakeAudioSink sink;
@@ -111,7 +104,6 @@ TEST(Audio, GameOverSoundOnEntryOnly)
   EXPECT_EQ(game.sink.GetCount(SoundId::kLose), 0);
 }
 
-// Test bonus : seuls les vrais chocs (Enter + vitesse suffisante) sonnent.
 TEST(Audio, ImpactSoundOnlyForSignificantEnter)
 {
   // Prepare
@@ -134,7 +126,6 @@ TEST(Audio, ImpactSoundOnlyForSignificantEnter)
   EXPECT_EQ(sink.GetCount(SoundId::kImpact), 1);
 }
 
-// Test bonus : après un Reset (nouvelle partie), la cage resonne.
 TEST(Audio, CageBreakSoundPlaysAgainAfterReset)
 {
   // Prepare

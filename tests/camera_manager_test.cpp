@@ -12,11 +12,9 @@ namespace siege_lab
 {
 namespace
 {
-
 using test::ExpectVector3Near;
 using test::kPositionTolerance;
 
-// Fausse caméra : toujours en _position, regarde l'origine.
 class FakeCameraController : public ICameraController
 {
  public:
@@ -33,7 +31,6 @@ class FakeCameraController : public ICameraController
   Vector3 m_position;
 };
 
-// Fausse caméra « espion » : compte combien de fois Update() est appelée.
 class SpyCameraController : public FakeCameraController
 {
  public:
@@ -51,9 +48,6 @@ TEST(Camera, ManagerCanReplaceController)
   FakeCameraController fake;
   CameraManager manager;
   manager.SetActive(&orbit);
-  // TODO (quand le Launcher de la branche S1 sera fusionné) : créer un
-  // Launcher azimut 20°, élévation 30° et vérifier que sa direction vaut
-  // (0.8138, 0.5000, 0.2962) avant et après le changement de caméra.
 
   // Run
   manager.SetActive(&fake);
@@ -64,7 +58,6 @@ TEST(Camera, ManagerCanReplaceController)
                     kPositionTolerance);
 }
 
-// Test bonus (pas dans l'énoncé).
 TEST(Camera, ManagerForwardsUpdateToActiveController)
 {
   // Prepare
@@ -82,7 +75,6 @@ TEST(Camera, ManagerForwardsUpdateToActiveController)
   EXPECT_EQ(inactive.GetUpdateCount(), 0);
 }
 
-// Test bonus : le tableau de caméras et la touche « caméra suivante ».
 TEST(Camera, ManagerCyclesThroughCameraTable)
 {
   // Prepare : 3 caméras à des positions différentes

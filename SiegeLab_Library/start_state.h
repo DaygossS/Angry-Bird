@@ -7,11 +7,6 @@
 
 namespace siege_lab
 {
-
-// État « écran de départ » (énoncé M10, tests GS01, GS04).
-// - En entrant : remet TOUTE la partie à zéro (score, projectiles, cage)
-//   et demande au GameController de reconstruire la scène.
-// - Attend la touche Entrée pour lancer la partie. Espace ne tire pas.
 class StartState : public IGameState
 {
  public:

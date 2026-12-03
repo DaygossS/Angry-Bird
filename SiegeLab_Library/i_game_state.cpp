@@ -1,6 +1,0 @@
-#include "pch.h"
-#include "i_game_state.h"
-
-// Rien à écrire ici : une interface n'a que des fonctions virtuelles
-// pures (= 0), donc pas de code. Tu peux supprimer ce fichier si tu veux
-// (et relancer build-VisualStudio2026.bat).

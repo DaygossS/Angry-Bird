@@ -1,5 +1,3 @@
-// Test GS01 de l'énoncé : de l'écran de départ à la partie.
-
 #include <gtest/gtest.h>
 
 #include "game_state_test_helpers.h"
@@ -9,7 +7,6 @@ namespace siege_lab
 {
 namespace
 {
-
 using test::GameFixture;
 using test::PressEnter;
 using test::PressSpace;
@@ -32,7 +29,6 @@ TEST(GameState, StartToPlaying)
   EXPECT_EQ(game.context.cages_left, 1);
 }
 
-// Test bonus : entrer dans Start demande de reconstruire la scène.
 TEST(GameState, StartEnterRequestsSceneReset)
 {
   // Prepare : un contexte « sale », comme après une partie

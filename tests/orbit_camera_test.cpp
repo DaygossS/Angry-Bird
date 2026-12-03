@@ -1,7 +1,3 @@
-// Tests C01 à C05 de l'énoncé (GP-T3 — Orbital camera).
-// Schéma de chaque test : Prepare -> Run -> Check.
-// Aucune fenêtre raylib : on remplit l'InputSnapshot à la main.
-
 #include <gtest/gtest.h>
 
 #include "raylib.h"
@@ -15,12 +11,10 @@ namespace siege_lab
 {
 namespace
 {
-
 using test::ExpectVector3Near;
 using test::kAngleTolerance;
 using test::kPositionTolerance;
 
-// Appelle Update() _frame_count fois avec la même entrée.
 void RunFrames(OrbitCamera& _camera, const InputSnapshot& _input,
                float _dt, int _frame_count)
 {

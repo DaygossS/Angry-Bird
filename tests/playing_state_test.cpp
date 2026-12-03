@@ -1,5 +1,3 @@
-// Tests de la partie en cours (énoncé GS02, GS03, GS05, GS09).
-
 #include <gtest/gtest.h>
 
 #include "game_context.h"
@@ -10,13 +8,11 @@ namespace siege_lab
 {
 namespace
 {
-
 using test::GameFixture;
 using test::NoInput;
 using test::PressEnter;
 using test::PressSpace;
 
-// Démarre la machine et passe directement dans Playing.
 void StartPlaying(GameFixture& _game)
 {
   _game.machine.Start(_game.context);
@@ -44,7 +40,6 @@ TEST(GameState, WinShowsGameOver)
   EXPECT_EQ(game.context.score, kCageScore);
 }
 
-// Test bonus : deux événements pour la même cage dans le même pas.
 TEST(GameState, DuplicateCageEventInSameTickScoredOnce)
 {
   // Prepare
@@ -113,7 +108,6 @@ TEST(GameState, PlayingOnlyAcceptsFire)
 TEST(GameState, SettlingTimeoutPreventsSoftlock)
 {
   // Prepare : plus de projectile, rien ne vole, mais une boîte tremble
-  // sans fin : le monde n'est JAMAIS calme
   GameFixture game;
   StartPlaying(game);
   game.context.rounds_left = 0;

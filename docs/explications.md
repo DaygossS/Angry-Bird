@@ -1,4 +1,4 @@
-# Siege Lab — Machine à états (M10) et audio (M11) : choix et explications
+# Siege Lab — Machine à états (M10), audio (M11) et explosion (03) : choix et explications
 
 Ce document explique **ce qui a été fait, comment, et surtout pourquoi**,
 pour pouvoir le défendre à l'oral. Il couvre aussi les retours du prof
@@ -370,3 +370,220 @@ bonne classe fille est détruite.
    `SiegeLab_Library/` et à renommer selon les conventions.
 5. Relancer `build-VisualStudio2026.bat` puis vérifier que **tous** les
    tests passent.
+
+---
+
+## 9. L'explosion (énoncé 03)
+
+### 9.1 Ce que c'est
+
+Une explosion est un **générateur de forces** Cyclone (`cyclone::Explosion`,
+dans `fgen.h` / `fgen.cpp`). À chaque pas, pour chaque corps qui lui est
+associé, elle calcule une force selon **où est le corps** et **depuis
+combien de temps l'explosion a eu lieu**, puis la donne à Cyclone avec
+`addForce()`. C'est ensuite Cyclone qui fait bouger le corps (`integrate`) :
+l'explosion ne touche jamais directement à la position ni à la vitesse.
+
+**Pourquoi modifier Cyclone ?** L'énoncé le demande explicitement pour cette
+partie (`fgen.h`, `fgen.cpp`). Le code ajouté suit le style de Cyclone
+(noms en `camelCase`, commentaires en anglais) pour rester cohérent avec
+le reste de la bibliothèque.
+
+### 9.2 Les trois phases dans le temps
+
+```
+t = 0         Ti                         Ti + Tc            Ti + Tv
+|--implosion--|------onde de choc---------|
+              |------------convection----------------------|
+```
+
+- **Implosion** (de 0 à `Ti`) : un court « aspirateur » vers le centre.
+- **Onde de choc** (de `Ti` à `Ti + Tc`) : une coquille qui s'éloigne du
+  centre et pousse les objets vers l'extérieur.
+- **Convection** (de `Ti` à `Ti + Tv`) : une colonne d'air chaud qui
+  pousse vers le haut. Elle commence en même temps que l'onde de choc : les
+  deux se **superposent** (test EX09 : 40 N + 18 N = 58 N).
+
+L'explosion est terminée à `Ti + max(Tc, Tv)` (`totalDuration()`,
+`hasExpired()`).
+
+### 9.3 Les calculs communs
+
+Pour un corps en `P` et une détonation en `C` :
+- `delta = P - C`, le vecteur du centre vers le corps ;
+- `d = |delta|`, la distance ;
+- `n = delta / d`, la direction « vers l'extérieur » (longueur 1).
+
+**Au centre exact (d presque 0), il n'y a pas de direction** : on ne met
+aucune force radiale, plutôt que d'inventer une direction (diviser par 0
+donnerait NaN).
+
+### 9.4 Implosion
+
+Force = **−F_i × n** (le moins la fait pointer vers le centre), seulement si :
+- on est dans la phase (`0 <= t < Ti`, fin exclue) ;
+- le corps est dans la coquille `r_min <= d <= r_max` (bornes incluses).
+
+`r_min` existe pour ne pas aspirer les objets **à travers** le centre.
+
+**Détail technique** : `d` est calculée avec une racine carrée en `float`,
+donc un corps posé « pile » à 0.2 m peut tomber à 0.19999999 m. Les bornes
+incluses sont donc comparées avec une marge minuscule (`1e-5` m).
+
+### 9.5 Onde de choc
+
+C'est la partie la plus riche. La force est le produit de 4 morceaux :
+
+```
+F = F_c × g × q_c × q_v × n
+```
+
+**1. `g` : où est l'onde (profil spatial, entre 0 et 1).**
+L'avant de l'onde est à `b = vitesse × âge`. Il y a 5 zones :
+
+```
+        0        rampe       plateau = 1       rampe        0
+  ------|---------/‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾\---------|------> distance
+      b - w       b                     b + w        b + 2w
+```
+
+Avec `w` l'épaisseur. Les rampes évitent un saut brutal de force.
+
+**2. `q_c = 1 − âge / Tc` : l'onde faiblit avec le temps.**
+
+**3. `q_v` : la vitesse du corps.**
+`v_r = vitesse · n` est la vitesse « en s'éloignant du centre ».
+`q_v = 1 − v_r / vitesse_onde`, bloqué entre 0 et 3 :
+- un corps immobile : `q_v = 1` ;
+- un corps qui fuit déjà aussi vite que l'onde : `q_v = 0` (l'onde ne le
+  rattrape pas, ça évite de l'accélérer à l'infini) ;
+- un corps qui revient vers le centre : jusqu'à `q_v = 3` (il « rentre »
+  dans l'onde). Le plafond 3 est une limite de jeu pour rester stable ;
+- une vitesse **sur le côté** ne compte pas (`v_r = 0`) : test EX07.
+
+**4. Pourquoi l'épaisseur doit être assez grande :** l'onde avance par
+sauts de `vitesse × dt` à chaque pas. Si elle est plus fine que ça, elle
+peut « sauter par-dessus » un objet entre deux pas. D'où la règle
+`w >= vitesse × dt` (vérifiée sur les valeurs par défaut, test EX01).
+
+**Choix** : la force est appliquée au centre de masse (`addForce`), donc
+sans rotation. L'énoncé rend la rotation optionnelle.
+
+### 9.6 Convection
+
+Une colonne verticale (un **cylindre**) au-dessus de la détonation, de
+rayon `R` et de hauteur `H`. Dedans, la force est **vers le haut** :
+
+```
+F = F_v × (1 − distance_horizontale / R) × (1 − âge / Tv)    (vers +Y)
+```
+
+Elle est plus forte au centre de la colonne et diminue avec le temps.
+Contrairement aux deux autres phases, **elle agit aussi au centre exact**,
+car sa direction (vers le haut) ne dépend pas de la position (test EX08).
+
+### 9.7 Choix clé : UNE horloge par explosion
+
+Le registre de forces (`ForceRegistry::updateForces`) appelle
+`updateForce` **une fois par corps**. Si `updateForce` faisait avancer le
+temps, une explosion qui touche 10 corps vieillirait 10 fois plus vite
+qu'une qui en touche 1.
+
+Donc :
+- `updateForce` **lit** l'âge mais ne le modifie **jamais** ;
+- le jeu appelle `advanceTime(dt)` **une fois par pas**, après la physique ;
+- `resetTime()` remet à 0, `elapsedTime()` lit l'âge.
+
+Le test EX11 le vérifie : avec 2 ou avec 10 corps, même force et même âge.
+
+### 9.8 Réglages invalides
+
+Règle choisie (l'énoncé demande de la documenter) : **un réglage invalide
+désactive sa phase**, au lieu de planter ou de produire NaN. Par exemple :
+- durée ou force à 0 (ou négative) → phase désactivée ;
+- onde de choc avec une vitesse ou une épaisseur nulle → désactivée ;
+- convection avec un rayon ou une hauteur nuls → désactivée ;
+- `r_min > r_max` → implosion désactivée.
+
+Une implosion désactivée dure 0 s : l'onde de choc démarre tout de suite.
+
+### 9.9 Le registre de forces et la durée de vie
+
+| Fonction | Ce qu'elle fait |
+|---|---|
+| `remove(corps, générateur)` | retire **toutes** les copies de CE couple, et seulement lui (EX12) |
+| `removeBody(corps)` | retire tout ce qui concerne un corps (avant de le détruire) |
+| `removeGenerator(générateur)` | retire tout ce qui concerne une explosion (avant de la détruire) |
+| `clear()` | oublie tous les liens **sans rien détruire** (EX13) |
+
+**La règle d'or** : on retire un corps ou une explosion du registre
+**avant** de le détruire. Sinon, au prochain `updateForces`, le registre
+utiliserait un pointeur vers un objet qui n'existe plus : plantage ou
+comportement imprévisible. Le test EX14 détruit un corps en plein souffle,
+continue 30 pas, et recommence comme après un reset.
+
+### 9.10 L'ordre d'un pas avec une explosion (énoncé, étape H)
+
+1. appliquer les forces du registre (une fois) ;
+2. intégrer chaque corps (une fois) ;
+3. détecter et résoudre les collisions ;
+4. publier les événements, puis faire les suppressions différées ;
+5. **avancer l'horloge de chaque explosion (une fois)** ;
+6. si une explosion est terminée : la retirer du registre, puis la
+   détruire.
+
+### 9.11 Les tests (EX01 à EX14)
+
+Chaque test crée un corps sans gravité ni amortissement, applique
+l'explosion, fait **un** `integrate()` de 1/60 s, puis **déduit la force**
+du changement de vitesse : `F = masse × Δv / dt`. On mesure donc ce que
+Cyclone a réellement fait, pas une valeur interne.
+
+| Test | Ce qu'il vérifie |
+|---|---|
+| EX01 | constructible, valeurs par défaut valides, horloges indépendantes |
+| EX02, EX03 | implosion : direction, bornes de rayon et de temps, centre |
+| EX04 à EX06 | onde : déplacement, profil en 5 zones, affaiblissement |
+| EX07 | effet de la vitesse du corps (fuite, retour, côté) |
+| EX08, EX09 | convection : cylindre, affaiblissement, superposition |
+| EX10 | même force, masse double → vitesse moitié ; corps fixe immobile |
+| EX11 | une seule horloge, quel que soit le nombre de corps |
+| EX12, EX13 | `remove` et `clear` du registre |
+| EX14 | suppression d'un corps en plein souffle, sans pointeur fantôme |
+
+### 9.12 Ce qui reste (après la fusion avec S1)
+
+**Le projectile explosif (étape J)** et le test **EX15** : il faut le
+lanceur, les projectiles, la cage et la physique de la branche S1. Idée :
+- un 3e type de projectile (`ExplosiveProjectile`) ;
+- au premier **vrai** choc (événement `Enter` assez fort), on crée UNE
+  explosion à l'endroit du choc et on l'enregistre avec les corps
+  dynamiques ;
+- la cage n'est cassée **que** par ses règles de dégâts habituelles (un
+  bloc projeté qui la percute), jamais par un test de distance ;
+- au reset : retirer et détruire les explosions en cours, vider le
+  registre.
+
+### 9.13 Questions probables à l'oral
+
+**« Pourquoi l'horloge n'avance-t-elle pas dans updateForce ? »**
+Parce que `updateForce` est appelée une fois par corps : l'explosion
+vieillirait plus vite quand elle touche plus d'objets. L'âge est avancé une
+fois par pas, par le jeu.
+
+**« Pourquoi des rampes dans le profil de l'onde ? »**
+Pour éviter un saut brutal de force quand l'onde arrive sur un objet, et
+pour qu'un objet ne soit pas « raté » entre deux pas.
+
+**« Que se passe-t-il au centre exact de l'explosion ? »**
+Pas de force radiale (pas de direction définie, et on évite une division
+par zéro). La convection, elle, agit quand même car elle pousse toujours
+vers le haut.
+
+**« Comment testez-vous une force ? »**
+On ne lit pas une valeur interne : on fait un vrai pas de Cyclone et on
+déduit la force du changement de vitesse (`F = m Δv / dt`).
+
+**« Comment évitez-vous les pointeurs fantômes ? »**
+On retire toujours du registre avant de détruire (`removeBody`,
+`removeGenerator`), et `clear()` au reset.

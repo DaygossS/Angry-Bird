@@ -220,11 +220,34 @@ namespace cyclone {
         virtual void updateForce(RigidBody * body, real duration);
 
         /**
-         * Calculates and applies the force that the explosion has
-         * on the given particle.
+         * Particles are not used in Siege Lab: this overload does
+         * nothing. It only exists so that Explosion is no longer abstract.
          */
-        virtual void updateForce(Particle *particle, real duration) = 0;
+        virtual void updateForce(Particle *particle, real duration);
 
+        /**
+         * Explosion clock. updateForce() only reads the age; the game
+         * advances it once per fixed tick, whatever the number of bodies.
+         */
+        void advanceTime(real duration);
+        void resetTime();
+        real elapsedTime() const;
+
+        /** Implosion duration + the longer of shock and convection. */
+        real totalDuration() const;
+        bool hasExpired() const;
+
+    private:
+        Vector3 implosionForceAt(const Vector3 &position) const;
+        Vector3 shockForceAt(const Vector3 &position,
+                             const Vector3 &velocity) const;
+        Vector3 convectionForceAt(const Vector3 &position) const;
+        real shockProfile(real distance, real shockAge) const;
+
+        bool isImplosionEnabled() const;
+        bool isShockEnabled() const;
+        bool isConvectionEnabled() const;
+        real implosionPhaseDuration() const;
     };
 
     /**
@@ -459,6 +482,15 @@ namespace cyclone {
         * themselves, just the records of their connection.
         */
         void clear();
+
+        /** Removes every registration that uses this body. */
+        void removeBody(RigidBody* body);
+
+        /** Removes every registration that uses this force generator. */
+        void removeGenerator(ForceGenerator* fg);
+
+        /** Number of registrations (used by the tests). */
+        unsigned size() const;
 
         /**
         * Calls all the force generators to update the forces of

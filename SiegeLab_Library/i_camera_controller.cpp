@@ -3,12 +3,9 @@
 
 namespace siege_lab
 {
-
 Camera3D ICameraController::GetCamera() const
 {
   Camera3D camera = {};
-  // GetPosition() et GetTarget() sont virtuelles : c'est la version de la
-  // caméra fille qui est appelée (polymorphisme).
   camera.position = GetPosition();
   camera.target = GetTarget();
   camera.up = {0.0f, 1.0f, 0.0f};

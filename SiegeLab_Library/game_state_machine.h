@@ -9,41 +9,22 @@
 
 namespace siege_lab
 {
-
-// =========================================================================
-// GameStateMachine — sait dans quel état on est et fait les transitions
-// (énoncé M10, tests GS07, GS08)
-// =========================================================================
-// Comme CameraManager pour les caméras : elle NE POSSÈDE PAS les états,
-// elle garde leurs adresses dans un tableau (index = GameStateId).
-// =========================================================================
 class GameStateMachine
 {
  public:
-  // Pointeurs (et pas références) : les conventions interdisent de garder
-  // une référence reçue en paramètre.
   GameStateMachine(IGameState* _start, IGameState* _playing,
                    IGameState* _game_over);
 
-  // Démarre la machine dans Start : appelle Start.OnEnter() UNE fois.
-  // Un 2e appel ne doit rien faire.
   void Start(GameContext& _context);
 
-  // Change d'état : OnExit() de l'ancien, PUIS OnEnter() du nouveau,
-  // chacun exactement une fois (GS07). Ne fait RIEN si :
-  //   - _next est déjà l'état actuel (GS08 : « no-op transition ») ;
-  //   - on est déjà au milieu d'une transition (« réentrance »).
   void TransitionTo(GameStateId _next, GameContext& _context);
 
-  // Appelle Update() de l'état actuel, puis TransitionTo() avec l'id
-  // qu'il renvoie.
   void Update(GameContext& _context, const InputSnapshot& _input,
               float _dt);
 
   GameStateId GetCurrentId() const;
 
  private:
-  // L'état rangé à l'index de _id dans m_states.
   IGameState* GetState(GameStateId _id) const;
 
   std::array<IGameState*, kGameStateCount> m_states{};

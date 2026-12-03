@@ -1,5 +1,3 @@
-// Tests bonus (pas dans l'énoncé) : caméra qui suit le projectile.
-
 #include <gtest/gtest.h>
 
 #include "raylib.h"
@@ -11,7 +9,6 @@ namespace siege_lab
 {
 namespace
 {
-
 using test::ExpectVector3Near;
 using test::kPositionTolerance;
 

@@ -3,15 +3,12 @@
 
 namespace siege_lab
 {
-
 AudioFeedback::AudioFeedback(IAudioSink* _sink) : m_sink(_sink)
 {
 }
 
 void AudioFeedback::OnCollision(const CollisionEvent& _event)
 {
-  // Exit (les objets se séparent) : pas de son. Choc trop doux : pas de
-  // son non plus. Seuls les vrais chocs s'entendent.
   if (_event.phase == CollisionPhase::kEnter
       && _event.impact_speed >= kImpactSoundMinSpeed)
   {
@@ -26,8 +23,6 @@ void AudioFeedback::OnShot()
 
 void AudioFeedback::OnCageBroken()
 {
-  // Une cage ne se casse qu'une fois : les événements suivants pour la
-  // même cage (doublons) restent silencieux (AU02).
   if (m_cage_break_played)
   {
     return;
