@@ -79,6 +79,18 @@ class ObjectPool
     }
   }
 
+  template <typename Function>
+  void ForEach(Function _function) const
+  {
+    for (const Slot& current : m_slots)
+    {
+      if (current.is_alive)
+      {
+        _function(current.value);
+      }
+    }
+  }
+
   int GetLiveCount() const { return m_live_count; }
   static constexpr int GetCapacity() { return kCapacity; }
 

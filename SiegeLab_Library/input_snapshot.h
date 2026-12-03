@@ -5,8 +5,27 @@
 
 namespace siege_lab
 {
+
+// Touches maintenues du lanceur, remplies par InputController::capture()
+enum class E_Keys
+{
+  A = 0,
+  D,
+  W,
+  S,
+  Q,
+  E,
+  One,
+  Two,
+  Three,
+  Space,
+  Count
+};
+
 struct InputSnapshot
 {
+  bool keys[static_cast<int>(E_Keys::Count)] = {};
+
   bool orbit_drag_held = false;
   Vector2 mouse_delta = {0.0f, 0.0f};
   float wheel_move = 0.0f;

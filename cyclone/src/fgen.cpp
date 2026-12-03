@@ -255,7 +255,7 @@ Explosion::Explosion()
 void Explosion::updateForce(RigidBody* body, real duration)
 {
     // Fixed bodies (infinite mass) never move.
-    if (body == nullptr || !body->hasFiniteMass() || !(duration > 0))
+    if (body == nullptr || body->getInverseMass() <= 0 || !(duration > 0))
     {
         return;
     }

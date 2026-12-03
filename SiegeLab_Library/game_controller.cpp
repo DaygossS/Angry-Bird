@@ -2,10 +2,14 @@
 #include "game_controller.h"
 
 #include <algorithm>
+#include <iterator>
+#include <vector>
 
 #include "raylib.h"
 
 #include "WorldConvention.h"
+#include "level_builder.h"
+#include "projectile.h"
 
 namespace siege_lab
 {
@@ -13,15 +17,20 @@ namespace
 {
 constexpr float kFixedDeltaTime = 1.0f / 60.0f;
 constexpr float kMaxFrameTime = 0.25f;
-constexpr float kTemporaryFlightDuration = 1.5f;
+constexpr float kLauncherRadius = 0.3f;
+// Tir de référence de l'énoncé : il touche le bas du pilier
+constexpr float kStartYaw = 0.0f;
+constexpr float kStartPitch = 26.0f;
+constexpr float kStartSpeed = 16.0f;
+constexpr float kStopSpeed = 0.3f;
+constexpr float kMaxFlightTime = 8.0f;
+constexpr float kQuietSpeed = 0.15f;
 
 constexpr KeyBinding kKeyBindings[] = {
     {KEY_ENTER, InputAction::kStart},
     {KEY_R, InputAction::kRestart},
     {KEY_SPACE, InputAction::kFire},
     {KEY_C, InputAction::kNextCamera},
-    // TEMPORAIRE (debug)
-    {KEY_K, InputAction::kDebugDestroyCage},
 };
 
 float ReadAxis(int _positive_key, int _negative_key)
@@ -30,12 +39,31 @@ float ReadAxis(int _positive_key, int _negative_key)
          - static_cast<float>(IsKeyDown(_negative_key));
 }
 
-::Vector3 ToRaylib(const cyclone::Vector3& _vector)
+float RadiusOf(ProjectileKind _kind)
 {
-  return {static_cast<float>(_vector.x), static_cast<float>(_vector.y),
-          static_cast<float>(_vector.z)};
+  switch (_kind)
+  {
+    case ProjectileKind::Heavy:
+      return 0.36f;
+    case ProjectileKind::Explosive:
+      return 0.32f;
+    default:
+      return 0.28f;
+  }
 }
 
+const char* NameOf(ProjectileKind _kind)
+{
+  switch (_kind)
+  {
+    case ProjectileKind::Heavy:
+      return "lourd";
+    case ProjectileKind::Explosive:
+      return "explosif";
+    default:
+      return "standard";
+  }
+}
 }  // namespace
 
 GameController::GameController()
@@ -49,7 +77,9 @@ GameController::GameController()
       m_free_camera({-8.0f, 2.0f, 0.0f}, 0.0f, 0.0f, 5.0f),
       m_playing_state(&m_audio_feedback),
       m_game_over_state(&m_audio_feedback),
-      m_state_machine(&m_start_state, &m_playing_state, &m_game_over_state)
+      m_state_machine(&m_start_state, &m_playing_state, &m_game_over_state),
+      m_damage(&m_scene),
+      m_explosions(&m_scene)
 {
   SetupCameras();
   m_state_machine.Start(m_context);
@@ -91,6 +121,11 @@ void GameController::ProcessInput()
 {
   ReadActions();
   ReadAxes();
+  ReadLauncherKeys();
+  m_input_controller.UpdateGestures();
+  m_input_controller.Selecting(m_camera_manager.GetCamera(),
+                               ToRaylib(SiegeLab::GetLauncherPosition()),
+                               kLauncherRadius);
 }
 
 void GameController::ReadActions()
@@ -124,9 +159,6 @@ void GameController::SetActionPressed(InputAction _action)
     case InputAction::kNextCamera:
       m_input.next_camera_pressed = true;
       break;
-    case InputAction::kDebugDestroyCage:
-      OnCageDestroyed();
-      break;
     case InputAction::kCount:
       break;
   }
@@ -144,8 +176,17 @@ void GameController::ReadAxes()
   m_input.move_up = ReadAxis(KEY_PAGE_UP, KEY_PAGE_DOWN);
 }
 
+void GameController::ReadLauncherKeys()
+{
+  // Les touches du lanceur viennent du tableau de l'InputController
+  const InputSnapshot captured = m_input_controller.capture();
+  std::copy(std::begin(captured.keys), std::end(captured.keys),
+            std::begin(m_input.keys));
+}
+
 void GameController::FixedTick(float _dt)
 {
+  UpdateLauncher(_dt);
   m_state_machine.Update(m_context, m_input, _dt);
   ConsumePressedActions();
   if (m_context.fire_requested)
@@ -153,7 +194,8 @@ void GameController::FixedTick(float _dt)
     m_context.fire_requested = false;
     LaunchProjectile();
   }
-  UpdateTemporaryProjectile(_dt);
+  StepPhysics(_dt);
+  UpdateProjectileState(_dt);
   if (m_context.reset_requested)
   {
     m_context.reset_requested = false;
@@ -169,29 +211,152 @@ void GameController::ConsumePressedActions()
   m_input.fire_pressed = false;
 }
 
-void GameController::LaunchProjectile()
+void GameController::UpdateLauncher(float _dt)
 {
-  // TEMPORAIRE : en attendant le vrai projectile (branche S1)
-  m_temporary_flight_time = kTemporaryFlightDuration;
-}
-
-void GameController::UpdateTemporaryProjectile(float _dt)
-{
-  if (!m_context.projectile_in_flight)
+  // On ne vise que pendant la partie, et pas pendant qu'un tir vole
+  if (m_state_machine.GetCurrentId() != GameStateId::kPlaying
+      || m_context.projectile_in_flight)
   {
     return;
   }
-  m_temporary_flight_time -= _dt;
-  if (m_temporary_flight_time <= 0.0f)
+  m_launcher.aim(m_input, _dt);
+  UpdateGhost();
+}
+
+void GameController::UpdateGhost()
+{
+  const ShotSettings shot = m_launcher.shotSettings();
+  GhostShot ghost;
+  ghost.start = shot.origin;
+  ghost.velocity = shot.direction * shot.speed;
+  ghost.radius = RadiusOf(shot.projectileKind);
+  ghost.acceleration = cyclone::Vector3(0.0f, kGravity, 0.0f);
+  std::vector<GhostObstacle> obstacles;
+  m_scene.ForEach([&obstacles](const GameEntity& _entity) {
+    GhostObstacle obstacle;
+    if (_entity.GetGhostObstacle(obstacle))
+    {
+      obstacles.push_back(obstacle);
+    }
+  });
+  m_ghost = PredictUntilContact(ghost, obstacles, true);
+}
+
+void GameController::LaunchProjectile()
+{
+  const ShotSettings shot = m_launcher.shotSettings();
+  m_active_projectile = SpawnProjectile(shot);
+  m_flight_time = 0.0f;
+  GameEntity* projectile = m_scene.Get(m_active_projectile);
+  if (projectile != nullptr && projectile->IsExplosive())
   {
-    m_context.projectile_in_flight = false;
+    m_explosions.Arm(m_active_projectile);
   }
+}
+
+EntityId GameController::SpawnProjectile(const ShotSettings& _shot)
+{
+  EntityId id;
+  if (_shot.projectileKind == ProjectileKind::Heavy)
+  {
+    id = m_scene.CreateEntity<HeavyProjectile>(_shot.origin);
+  }
+  else if (_shot.projectileKind == ProjectileKind::Explosive)
+  {
+    id = m_scene.CreateEntity<ExplosiveProjectile>(_shot.origin);
+  }
+  else
+  {
+    id = m_scene.CreateEntity<StandardProjectile>(_shot.origin);
+  }
+  // On vient de le créer comme un Projectile : la conversion est sûre
+  Projectile* projectile = static_cast<Projectile*>(m_scene.Get(id));
+  if (projectile != nullptr)
+  {
+    projectile->RegisterPhysics(m_world);
+    projectile->Fire(_shot);
+  }
+  return id;
+}
+
+void GameController::StepPhysics(float _dt)
+{
+  // Forces, puis UN pas de physique, puis horloge des explosions
+  m_explosions.ApplyForces(_dt);
+  m_world.Step(_dt);
+  m_explosions.Update(_dt);
+  for (int broken = m_damage.TakeBrokenCount(); broken > 0; --broken)
+  {
+    OnCageDestroyed();
+  }
+  FlushRemovals();
+}
+
+void GameController::FlushRemovals()
+{
+  // On oublie les corps partout AVANT de les détruire
+  for (const EntityId id : m_scene.GetPendingRemovals())
+  {
+    GameEntity* entity = m_scene.Get(id);
+    if (entity != nullptr)
+    {
+      m_explosions.ForgetBody(&entity->GetBody());
+    }
+    if (id == m_active_projectile)
+    {
+      m_active_projectile = EntityId{};
+    }
+  }
+  m_scene.FlushRemovals(m_world);
+}
+
+void GameController::UpdateProjectileState(float _dt)
+{
+  m_context.world_is_quiet = m_world.IsQuiet(kQuietSpeed);
+  GameEntity* projectile = m_scene.Get(m_active_projectile);
+  if (projectile == nullptr)
+  {
+    m_context.projectile_in_flight = m_explosions.GetActiveCount() > 0;
+    return;
+  }
+  m_flight_time += _dt;
+  const cyclone::RigidBody& body = projectile->GetBody();
+  const bool moving = body.getAwake()
+                      && body.getVelocity().magnitude() > kStopSpeed;
+  m_context.projectile_in_flight = moving && m_flight_time < kMaxFlightTime;
+  m_fps_camera.SetFollowTarget(ToRaylib(body.getPosition()),
+                               ToRaylib(body.getVelocity()));
 }
 
 void GameController::Restart()
 {
+  // Désabonner, vider l'historique, détruire, reconstruire, réabonner
+  m_world.GetDispatcher().UnsubscribeAll();
+  m_explosions.Clear();
+  m_scene.Clear(m_world);
+  m_world.Reset();
+  m_damage.Reset();
   m_audio_feedback.Reset();
-  m_temporary_flight_time = 0.0f;
+  m_active_projectile = EntityId{};
+  LevelBuilder::BuildSiegeLevel(m_scene, m_world, m_damage);
+  SubscribeListeners();
+  ResetLauncherAndCameras();
+  UpdateGhost();
+}
+
+void GameController::SubscribeListeners()
+{
+  CollisionEventDispatcher& dispatcher = m_world.GetDispatcher();
+  dispatcher.Subscribe(&m_damage);
+  dispatcher.Subscribe(&m_audio_feedback);
+  dispatcher.Subscribe(&m_explosions);
+}
+
+void GameController::ResetLauncherAndCameras()
+{
+  m_launcher.setAim(kStartYaw, kStartPitch);
+  m_launcher.setSpeed(kStartSpeed);
+  m_launcher.setProjectileKind(ProjectileKind::Standard);
   m_static_perspective.Reset();
   m_static_orthographic.Reset();
   m_orbit_camera.Reset();
@@ -225,12 +390,43 @@ void GameController::DrawScene() const
 {
   DrawPlane({0.0f, 0.0f, 0.0f}, {40.0f, 20.0f}, LIGHTGRAY);
   DrawGrid(40, 1.0f);
-  DrawSphere(ToRaylib(SiegeLab::GetLauncherPosition()), 0.3f, ORANGE);
-  DrawCube({6.0f, 1.5f, 0.0f}, 0.5f, 3.0f, 0.5f, DARKBLUE);
-  // TEMPORAIRE : cage provisoire en attendant le CageBlock
-  if (m_context.cages_left > 0)
+  DrawLauncher();
+  m_scene.ForEach([](const GameEntity& _entity) { _entity.Draw(); });
+  DrawTrajectory();
+}
+
+void GameController::DrawLauncher() const
+{
+  const ::Vector3 position = ToRaylib(SiegeLab::GetLauncherPosition());
+  if (m_input_controller.IsSelected())
   {
-    DrawCubeWires({3.6f, 0.65f, 0.0f}, 0.7f, 1.3f, 1.0f, RED);
+    DrawSphere(position, kLauncherRadius, RED);
+    DrawSphereWires(position, kLauncherRadius + 0.1f, 12, 12, GREEN);
+  }
+  else
+  {
+    DrawSphere(position, kLauncherRadius, ORANGE);
+  }
+}
+
+void GameController::DrawTrajectory() const
+{
+  if (m_state_machine.GetCurrentId() != GameStateId::kPlaying
+      || m_context.projectile_in_flight)
+  {
+    return;
+  }
+  const std::vector<cyclone::Vector3>& points = m_ghost.points;
+  for (std::size_t i = 1; i < points.size(); ++i)
+  {
+    DrawLine3D(ToRaylib(points[i - 1]), ToRaylib(points[i]), RED);
+  }
+  // Le fantôme s'arrête au premier contact : on marque le point d'impact
+  if (m_ghost.hit && !points.empty())
+  {
+    DrawSphereWires(ToRaylib(points.back()),
+                    RadiusOf(m_launcher.shotSettings().projectileKind), 8,
+                    8, RED);
   }
 }
 
@@ -244,11 +440,7 @@ void GameController::DrawHud() const
   }
   else if (state == GameStateId::kPlaying)
   {
-    DrawText(TextFormat("Projectiles : %d   Score : %d",
-                        m_context.rounds_left, m_context.score),
-             20, 20, 20, DARKGRAY);
-    DrawText("[Espace] tirer  [C] camera  [R] menu  [K] casser la cage",
-             20, 50, 20, GRAY);
+    DrawPlayingHud();
   }
   else
   {
@@ -258,6 +450,22 @@ void GameController::DrawHud() const
     DrawText(TextFormat("Score : %d   [R] recommencer", m_context.score),
              20, 70, 20, GRAY);
   }
+}
+
+void GameController::DrawPlayingHud() const
+{
+  const ShotSettings shot = m_launcher.shotSettings();
+  DrawText(TextFormat("Projectiles : %d   Score : %d",
+                      m_context.rounds_left, m_context.score),
+           20, 20, 20, DARKGRAY);
+  DrawText(TextFormat("Vitesse : %.1f m/s   Projectile : %s",
+                      static_cast<float>(shot.speed),
+                      NameOf(shot.projectileKind)),
+           20, 45, 20, DARKGRAY);
+  DrawText("[A/D W/S] viser  [Q/E] puissance  [1/2/3] type  [Espace] tirer",
+           20, 75, 20, GRAY);
+  DrawText("[C] camera  [R] menu", 20, 100, 20, GRAY);
+  m_input_controller.DrawGestureMessage();
 }
 
 GameStateId GameController::GetStateId() const

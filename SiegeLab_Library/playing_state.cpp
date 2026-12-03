@@ -49,7 +49,8 @@ GameStateId PlayingState::Update(GameContext& _context,
 void PlayingState::HandleFire(GameContext& _context,
                               const InputSnapshot& _input) const
 {
-  if (!_input.fire_pressed || _context.rounds_left <= 0)
+  if (!_input.fire_pressed || _context.rounds_left <= 0
+      || _context.projectile_in_flight)
   {
     return;
   }

@@ -587,3 +587,83 @@ déduit la force du changement de vitesse (`F = m Δv / dt`).
 **« Comment évitez-vous les pointeurs fantômes ? »**
 On retire toujours du registre avant de détruire (`removeBody`,
 `removeGenerator`), et `clear()` au reset.
+
+---
+
+## 10. Réintégration de la branche S1 (lanceur, trajectoire, entrées)
+
+### 10.1 Ce qui s'était passé
+
+1. S1 a été fusionnée dans `Princip_dev`, mais la fusion cassait la
+   compilation.
+2. La fusion a été annulée par un **revert** (PR #3).
+3. Problème : un revert retire le code, mais git **se souvient** que S1 a
+   déjà été fusionnée. Refusionner S1 ne fait donc **plus rien** (« 0
+   fichier modifié »).
+
+**Solution** : « annuler l'annulation » (`git revert` du commit de revert),
+ce qui remet exactement le code de S1. Puis résoudre les conflits et
+assembler son code avec le reste.
+
+### 10.2 Pourquoi Visual Studio « cherchait des fichiers »
+
+Les fichiers de projet (`.slnx`, `.vcxproj`) sont **générés** par
+`build-VisualStudio2026.bat` avec la liste des fichiers présents à ce
+moment-là. Après un changement de branche, des fichiers disparaissent
+mais la liste reste l'ancienne.
+
+**Règle** : après chaque changement de branche, fusion ou `pull`, fermer
+Visual Studio et relancer `build-VisualStudio2026.bat`.
+
+### 10.3 Ce qui a été assemblé
+
+| Élément de S1 | Décision | Pourquoi |
+|---|---|---|
+| `Launcher`, `ShotSettings`, `TrajectoryPredictor`, `InputController` | gardés tels quels | ils fonctionnent et sont testés |
+| `launcher_test.cpp` | déplacé dans `tests/` | à la racine, il n'était jamais compilé |
+| `GameController.h` (classe vide) | supprimé | doublon de notre `game_controller.h` |
+| `SiegeLab_Library.vcxproj` fait à la main | supprimé | c'est premake qui génère les projets |
+| `main.cpp` (tout le code de S1 dedans) | notre version gardée | son code a été déplacé dans `GameController` |
+| `input_snapshot.h` (deux versions) | fusionnées | son tableau `keys[]` + nos champs `..._pressed` |
+
+### 10.4 Comment son code est branché dans GameController
+
+- **Entrées** : `ProcessInput()` lit nos touches (tableau `kKeyBindings`),
+  puis recopie les touches du lanceur depuis `InputController::capture()`
+  (son tableau `raylibKeys`). Le clic sur l'oiseau et les gestes
+  (TAP / HOLD / DRAG) sont aussi appelés ici.
+- **Visée** : à chaque pas fixe, **seulement en partie et quand aucun tir
+  ne vole**, `Launcher::aim()` puis `TrajectoryPredictor::Predict()` pour
+  la courbe rouge.
+- **Tir (temporaire)** : en attendant le vrai projectile Cyclone, le tir
+  **suit la courbe prévue**, un point par pas. La caméra FPS suit cette
+  balle. Quand la courbe touche le sol, `projectile_in_flight` repasse à
+  `false`, ce qui permet à la machine à états de détecter la défaite.
+- **Reset** : le lanceur revient à 0° / 45° / 20 m/s, projectile standard.
+
+### 10.5 Touches finales du jeu
+
+| Touche | Action |
+|---|---|
+| Entrée | jouer |
+| A / D | viser à gauche / à droite (Q / D sur clavier AZERTY) |
+| W / S | viser plus haut / plus bas (Z / S sur clavier AZERTY) |
+| Q / E | moins / plus de puissance (A / E sur clavier AZERTY) |
+| 1 / 2 | projectile standard / lourd |
+| Espace | tirer |
+| C | caméra suivante |
+| R | menu / recommencer |
+| K | TEMPORAIRE : simuler la cage cassée |
+| clic droit + souris, molette | caméra orbitale |
+| flèches, Page haut / Page bas | caméra libre |
+
+### 10.6 À dire au binôme
+
+- **Ne plus fusionner S1** : son code est maintenant dans `Princip_dev`.
+  Repartir de `Princip_dev` à jour (`git pull`) et créer une nouvelle
+  branche pour la suite (projectiles, physique).
+- **Relancer le `.bat`** après chaque `pull`.
+- Ses fichiers gardent son style (tabulations, `#pragma once`,
+  `camelCase`, pas de namespace) : à aligner sur les conventions du cours
+  quand il aura le temps. Il reste aussi 2 avertissements dans
+  `Launcher.cpp` (conversion `double` → `float` sur `R_PI`).

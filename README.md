@@ -186,3 +186,15 @@ Different libraries will have different dependencies on different platforms.
 # License
 Raylib-Quickstart by Jeffery Myers is marked with CC0 1.0. To view a copy of this license, visit https://creativecommons.org/publicdomain/zero/1.0/
 
+
+## Licences
+
+- **Cyclone Physics** : Copyright (c) Icosagon 2003, distribué sous sa licence d'origine. Les en-têtes de copyright des fichiers de `cyclone/` sont conservés. Fichiers modifiés pour le projet : `fgen.h`, `fgen.cpp` (explosion), `collide_fine.cpp` (correction de `boxAndHalfSpace`).
+- **raylib** : licence zlib. **GoogleTest** : licence BSD-3.
+- Les sons sont générés par le jeu ; aucun élément de la marque *Angry Birds* n'est utilisé.
+
+## Documentation
+
+- `docs/rapport_technique.md` : rapport technique.
+- `docs/guide_du_code.md` : rôle de chaque fichier et fonction.
+- `docs/explications.md` : choix d'architecture détaillés.
