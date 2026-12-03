@@ -6,6 +6,5 @@ class TrajectoryPredictor {
 
 public:
 
-	// Renvoie les points du tir, de l'origine jusqu'au contact avec le sol (y = 0).
 	std::vector<cyclone::Vector3> Predict(const ShotSettings& settings) const;
 };
